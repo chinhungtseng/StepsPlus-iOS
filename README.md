@@ -1,78 +1,81 @@
-# Steps+ 🚶‍♂️
+# GaitFit
 
 A lightweight, native iOS utility for simulating and managing Apple Health step data. Built with SwiftUI, HealthKit, ActivityKit, and App Intents.
 
-Originally developed as a testing tool for location-based applications and a companion utility for games like Pikmin Bloom (Adventure Sync), Steps+ allows you to safely inject, deduct, and simulate gradual walking data directly on your device.
+Originally developed as a testing tool for location-based apps and a companion utility for Adventure Sync games (such as Pikmin Bloom), **GaitFit** lets you safely inject, deduct, and simulate gradual walking data directly on your device — wrapped in a pure white Light Mode (default) and obsidian glass Dark Mode UI.
 
 ---
 
-## 📸 Screenshots
+## Screenshots
 
-### ⚡️ Quick Inject & Control Center
-Instantly add or safely remove mock steps. Features preset values, custom inputs, and system-wide iOS Control Center integration for injecting steps without opening the app.
+### Quick Inject (Light & Dark Themes)
+Instantly add or safely deduct app-logged steps with live daily ceiling tracking, preset cards, custom inputs, and Shortcuts / Siri / Control Center integration via App Intents.
 
 <p align="center">
-  <img src="images/quick-main.png" width="250" alt="Quick Inject Main Screen">
-  <img src="images/quick-confirm.png" width="250" alt="Confirmation Dialog">
-  <img src="images/quick-health-approval.png" width="250" alt="Health Approval">
-  <img src="images/quick-done.png" width="250" alt="Quick inject Done">
+  <img src="images/quick-light.png" width="250" alt="Quick Inject - Light Theme">
+  <img src="images/quick-dark.png" width="250" alt="Quick Inject - Dark Theme">
 </p>
 
-### ⏱ Auto Walk & Presets
-Simulate gradual movement over time. Set your duration and pace, or use built-in presets (Stroll, Brisk, Jog, and a specialized Pikmin mode at 110 steps/min).
+### Auto Walk & Presets
+Simulate gradual background movement over time with a precision 48-tick chronograph dial, wall-clock drift-free timing, session state restoration, and built-in presets (**Stroll**, **Brisk**, **Jog**, and **Pikmin** at 110 spm).
 
 <p align="center">
-  <img src="images/auto-setup.png" width="250" alt="Auto Walk Configuration">
-  <img src="images/auto-running.png" width="250" alt="Auto Walk Timer Running">
-  <img src="images/auto-pause.png" width="250" alt="Auto Walk Timer Pause">
+  <img src="images/auto-walk-light.png" width="250" alt="Auto Walk - Light Theme">
+  <img src="images/auto-walk-dark.png" width="250" alt="Auto Walk - Dark Theme">
 </p>
 
-### 🏝 Live Activity & Configs
-Monitor your Auto Walk progress directly from the Lock Screen and Dynamic Island. Granular settings allow you to adjust step limits, humanize your data, and control the widget refresh rate.
+### Daily Statistics & Configs
+View Apple Health's deduplicated daily total alongside per-source breakdowns with pull-to-refresh. Configure Light/Dark appearance, daily step limits, approach warnings, pace humanization, and Live Activity refresh intervals.
 
 <p align="center">
-  <img src="images/live-activity.png" width="250" alt="Lock Screen Live Activity">
-  <img src="images/configs-tab.png" width="250" alt="Configs and Settings">
-</p>
-
-### 📊 Daily Statistics
-View a real-time breakdown of your daily steps separated by data source (iPhone, Apple Watch, and Steps+).
-
-<p align="center">
-  <img src="images/stats-overview.png" width="250" alt="Statistics Overview">
+  <img src="images/stats-light.png" width="250" alt="Daily Statistics">
+  <img src="images/configs-light.png" width="250" alt="Configs - Light Theme">
+  <img src="images/configs-dark.png" width="250" alt="Configs - Dark Theme">
 </p>
 
 ---
 
-## ✨ Core Features
-* **Bulletproof Background Execution:** A highly optimized GCD (Grand Central Dispatch) timer paired with a silent, native WAV audio engine allows Auto Walk to run flawlessly while the screen is locked, completely bypassing iOS's aggressive background suspension. Extremely memory-efficient (~35 MB footprint).
-* **Live Activities & Dynamic Island:** View your real-time step injection progress from the Lock Screen. Includes a user-configurable update interval (10–60s) to balance responsiveness while staying safely under Apple's ActivityKit update budgets.
-* **Humanized Data:** Optional anti-cheat safeguard that applies a ±15% randomized variance to your walk speed, mimicking natural human movement rather than mechanical batching.
-* **True Deduction:** Apple Health natively blocks negative numbers. The "Deduct" feature intelligently queries past records explicitly created by Steps+ and safely deletes them to reach your target deduction.
-* **Safety Safeguards:** Built-in caps prevent single injections over 50,000 steps. Features a customizable Daily Maximum limit and approach warnings to prevent accidental HealthKit database corruption or suspicious activity flags in companion apps.
-* **Interactive App Intents:** Native integration with modern iOS interactive widgets, Control Center, and the Action Button.
+## Core Features
 
-## 🛠 Requirements
-* **iOS 17.0+** (iOS 18+ recommended)
-* **Xcode 15.0+** (for building and deploying)
+* **Adaptive Light & Dark Design:** Pure white minimalist Light Theme by default with a one-tap switch (in both the header and **Configs > Appearance**) to a high-contrast obsidian glass Dark Theme.
+* **Drift-Free Background Execution:** Wall-clock monotonic timer (`AutoWalkManager`) paired with a cached, valid 1-second silent PCM WAV audio engine (with `AVAudioSession` interruption recovery) keeps Auto Walk accurate even while the screen is locked.
+* **Live Activities & Dynamic Island:** Real-time Lock Screen and Dynamic Island widget with OS-driven native countdown timers (`Text(timerInterval:countsDown:)`), circular completion gauges, and user-configurable step sync intervals (1–60s) with `NSSupportsLiveActivitiesFrequentUpdates` enabled.
+* **Humanized Pace:** Optional ±15% randomized variance per 10-second batch to mimic natural movement while reconciling to the exact target total. Can be toggled live mid-walk.
+* **Exact Deduction:** Queries past HealthKit records created by GaitFit, removes them safely, and re-saves any excess remainder so deducting e.g. 100 steps from a 10,000-step entry leaves 9,900 intact.
+* **Safety Safeguards:** Built-in 50,000-step single-injection cap, SQLite-aggregated `HKStatisticsQuery` daily maximum enforcement (with locked-screen fallback caching), and customizable approach warnings (50–95%).
+* **Deduplicated Daily Statistics:** Displays Apple Health's exact deduplicated daily step total alongside per-source breakdowns (iPhone, Apple Watch, GaitFit) with pull-to-refresh.
+* **App Intents & Shortcuts:** Native `QuickInjectIntent` ("Inject steps in GaitFit") with confirmation prompts and full safeguard enforcement for Siri, Shortcuts, Control Center, and the Action Button.
+* **Session Restoration & Completion Alerts:** Automatic checkpointing restores interrupted Auto Walk sessions in a safe paused state and fires local completion banners in both foreground and background.
+
+---
+
+## Requirements
+
+* **iOS 18.0+**
+* **Xcode 16.0+** (for building and deploying)
 * An active Apple ID (Free or Developer)
 
-## 🚀 Installation (Sideloading)
+---
 
-Because this app manipulates Apple Health data, it must be compiled locally and deployed directly to your own device.
+## Installation (Sideloading)
+
+Because GaitFit reads and writes Apple Health data locally, it must be compiled and deployed to your device via Xcode.
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/YOUR-USERNAME/StepsPlus-iOS.git
+   git clone https://github.com/chinhungtseng/StepsPlus-iOS.git
    ```
 2. Open `Step+.xcodeproj` in Xcode.
-3. In the **Signing & Capabilities** tab, check **Automatically manage signing** and select your Apple ID from the Team dropdown.
+3. Select the **Step+** and **StepsWidgetExtension** targets, go to **Signing & Capabilities**, enable **Automatically manage signing**, and select your Apple ID from the **Team** dropdown.
 4. Connect your iPhone to your Mac.
-5. On your iPhone, toggle ON **Settings > Privacy & Security > Developer Mode** (requires a restart).
-6. Select your iPhone in Xcode and click **Run**.
-7. Go to **Settings > General > VPN & Device Management**, tap your Apple ID, and select **Trust**.
+5. On your iPhone, enable **Settings > Privacy & Security > Developer Mode** (requires a restart).
+6. Select your iPhone as the run destination in Xcode and click **Run**.
+7. On your iPhone, go to **Settings > General > VPN & Device Management**, tap your Apple ID, and select **Trust**.
 
-*Note: Free Apple Developer accounts require refreshing the app certificate every 7 days via Xcode. Your Health data and permissions will remain permanently intact.*
+*Note: Free Apple Developer accounts require re-signing the app via Xcode every 7 days. Your Apple Health data and permissions remain intact.*
 
-## 📝 License
+---
+
+## License
+
 This project is open-source and available under the MIT License. It is intended for educational purposes, software testing, and personal utility.
