@@ -63,9 +63,9 @@ Because this app manipulates Apple Health data, it must be compiled locally and 
 
 1. Clone the repository:
    ```bash
-   git clone [https://github.com/YOUR-USERNAME/StepsPlus-iOS.git](https://github.com/YOUR-USERNAME/StepsPlus-iOS.git)
+   git clone https://github.com/YOUR-USERNAME/StepsPlus-iOS.git
    ```
-2. Open `StepInjector.xcodeproj` in Xcode.
+2. Open `Step+.xcodeproj` in Xcode.
 3. In the **Signing & Capabilities** tab, check **Automatically manage signing** and select your Apple ID from the Team dropdown.
 4. Connect your iPhone to your Mac.
 5. On your iPhone, toggle ON **Settings > Privacy & Security > Developer Mode** (requires a restart).

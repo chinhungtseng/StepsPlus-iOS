@@ -3,30 +3,100 @@ import Foundation
 
 class BackgroundAudioManager {
     static let shared = BackgroundAudioManager()
-    var player: AVAudioPlayer?
+    private static let silentWAVData = makeSilentWAVData(durationSeconds: 1, sampleRate: 8000)
+
+    private var player: AVAudioPlayer?
+    private var isActive = false
+    private var interruptionObserver: NSObjectProtocol?
+
+    private init() {
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: AVAudioSession.sharedInstance(),
+            queue: .main
+        ) { [weak self] notification in
+            let typeValue = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            Task { @MainActor [weak self] in
+                self?.handleInterruption(typeValue: typeValue)
+            }
+        }
+    }
 
     func start() {
-        // A perfectly valid, uncompressed 16-bit silent .WAV file
-        let silentWAVBase64 = "UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA=="
-        
-        guard let data = Data(base64Encoded: silentWAVBase64) else { return }
-        
+        isActive = true
+
+        if let player, player.isPlaying {
+            return
+        }
+
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
-            try AVAudioSession.sharedInstance().setActive(true)
-            
-            // THE FIX: Explicitly tell iOS to use the WAV parser
-            player = try AVAudioPlayer(data: data, fileTypeHint: AVFileType.wav.rawValue)
-            player?.numberOfLoops = -1
-            player?.volume = 0.01
-            player?.play()
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, options: .mixWithOthers)
+            try session.setActive(true)
+
+            let audioPlayer = try AVAudioPlayer(data: Self.silentWAVData, fileTypeHint: AVFileType.wav.rawValue)
+            audioPlayer.numberOfLoops = -1
+            audioPlayer.volume = 0.01
+            audioPlayer.prepareToPlay()
+            audioPlayer.play()
+            player = audioPlayer
         } catch {
             print("Failed to start background audio: \(error)")
         }
     }
-    
+
     func stop() {
+        isActive = false
         player?.stop()
-        try? AVAudioSession.sharedInstance().setActive(false)
+        player = nil
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    private func handleInterruption(typeValue: UInt?) {
+        guard isActive,
+              let typeValue,
+              let type = AVAudioSession.InterruptionType(rawValue: typeValue) else {
+            return
+        }
+
+        if type == .ended {
+            try? AVAudioSession.sharedInstance().setActive(true)
+            player?.play()
+        }
+    }
+
+    /// Generates a valid uncompressed 16-bit mono PCM silent WAV buffer.
+    private static func makeSilentWAVData(durationSeconds: Int, sampleRate: UInt32) -> Data {
+        let numChannels: UInt16 = 1
+        let bitsPerSample: UInt16 = 16
+        let byteRate = sampleRate * UInt32(numChannels) * UInt32(bitsPerSample / 8)
+        let blockAlign = numChannels * (bitsPerSample / 8)
+        let dataSize = byteRate * UInt32(max(1, durationSeconds))
+        let riffChunkSize: UInt32 = 36 + dataSize
+
+        var data = Data(capacity: Int(44 + dataSize))
+        func appendLE<T: FixedWidthInteger>(_ value: T) {
+            var le = value.littleEndian
+            withUnsafeBytes(of: &le) { data.append(contentsOf: $0) }
+        }
+
+        data.append(contentsOf: "RIFF".utf8)
+        appendLE(riffChunkSize)
+        data.append(contentsOf: "WAVE".utf8)
+
+        data.append(contentsOf: "fmt ".utf8)
+        appendLE(UInt32(16))      // PCM subchunk size
+        appendLE(UInt16(1))       // AudioFormat = 1 (PCM)
+        appendLE(numChannels)
+        appendLE(sampleRate)
+        appendLE(byteRate)
+        appendLE(blockAlign)
+        appendLE(bitsPerSample)
+
+        data.append(contentsOf: "data".utf8)
+        appendLE(dataSize)
+        data.append(Data(count: Int(dataSize)))
+
+        return data
     }
 }

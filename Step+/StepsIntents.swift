@@ -5,37 +5,43 @@ import HealthKit
 struct QuickInjectIntent: AppIntent {
     static var title: LocalizedStringResource = "Inject Custom Steps"
     static var description = IntentDescription("Asks for a step count and confirms before injecting.")
-    
+
     @Parameter(
         title: "Step Count",
         description: "How many steps to inject?",
         requestValueDialog: "How many steps would you like to add?"
     )
     var stepCount: Int
-    
+
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        
-        try await requestConfirmation(
-                    actionName: .add,
-                    dialog: "Are you sure you want to add \(stepCount) steps to Apple Health?"
-                )
-        
-        // If the user hits Confirm, the code below runs. If they hit Cancel, it stops immediately.
-        let healthStore = HKHealthStore()
-        
-        guard let stepType = HKQuantityType.quantityType(forIdentifier: .stepCount) else {
-            return .result(dialog: "Error: Step Count type unavailable.")
+        guard stepCount > 0 else {
+            return .result(dialog: "Step count must be greater than 0.")
         }
-        
-        let quantity = HKQuantity(unit: HKUnit.count(), doubleValue: Double(stepCount))
-        let now = Date()
-        let sample = HKQuantitySample(type: stepType, quantity: quantity, start: now, end: now)
-        
-        do {
-            try await healthStore.save(sample)
-            return .result(dialog: "Successfully added \(stepCount) steps!")
-        } catch {
-            return .result(dialog: "Injection failed. Ensure phone is unlocked.")
+
+        let maxSteps = Int(StepManager.maxSingleInjection)
+        guard stepCount <= maxSteps else {
+            return .result(dialog: "Step count cannot exceed the single-injection limit of \(maxSteps.formatted(.number)) steps.")
+        }
+
+        guard HKHealthStore.isHealthDataAvailable() else {
+            return .result(dialog: "Error: HealthKit is not available on this device.")
+        }
+
+        try await requestConfirmation(
+            actionName: .add,
+            dialog: "Are you sure you want to add \(stepCount.formatted(.number)) steps to Apple Health?"
+        )
+
+        let result = await StepManager.shared.injectSafely(steps: Double(stepCount))
+
+        if result.success {
+            if let warning = result.warning {
+                return .result(dialog: "Added \(stepCount.formatted(.number)) steps. Notice: \(warning)")
+            }
+            return .result(dialog: "Successfully added \(stepCount.formatted(.number)) steps!")
+        } else {
+            let reason = result.message ?? "Injection failed. Ensure phone is unlocked and Health permissions are granted."
+            return .result(dialog: "\(reason)")
         }
     }
 }
@@ -48,7 +54,7 @@ struct StepsShortcutsProvider: AppShortcutsProvider {
             phrases: [
                 "Inject steps in \(.applicationName)"
             ],
-            shortTitle: "\(Bundle.main.appName) Custom Inject",
+            shortTitle: "Custom Inject",
             systemImageName: "figure.walk.circle.fill"
         )
     }

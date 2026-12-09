@@ -11,8 +11,6 @@ import SwiftUI
 @main
 struct StepsWidgetBundle: WidgetBundle {
     var body: some Widget {
-        StepsWidget()
-        StepsWidgetControl()
         StepsWidgetLiveActivity()
     }
 }
