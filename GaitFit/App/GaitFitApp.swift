@@ -34,7 +34,9 @@ struct GaitFitApp: App {
             defaults.removeObject(forKey: AppSettingsKey.humanizeData)
             defaults.removeObject(forKey: AppSettingsKey.enableLiveActivity)
             defaults.removeObject(forKey: AppSettingsKey.liveActivityInterval)
+            defaults.removeObject(forKey: AppSettingsKey.walkPresets)
             AutoWalkManager.clearSavedCheckpoint(in: defaults)
+            WalkPresetStore.shared.resetForTesting()
 
             let initialSteps: [Double] = arguments.contains("--uitesting-seed-steps") ? [1_500] : []
             StepManager.shared.configureForTesting(

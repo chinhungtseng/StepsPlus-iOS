@@ -97,11 +97,75 @@ final class GaitFitUITests: XCTestCase {
     }
 
     @MainActor
-    func testConfigsThemeToggleAndSafeguardSteppers() {
-        let app = launchApp()
-        app.tabBars.buttons["Configs"].tap()
+    private func replaceText(in field: XCUIElement, with text: String) {
+        // Tap near the trailing edge so the cursor lands after the last character even in right-aligned fields
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let existingCount = (field.value as? String)?.count ?? 6
+        let deleteString = String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(6, existingCount + 2))
+        field.typeText(deleteString)
+        field.typeText(text)
+    }
 
-        let darkToggle = app.switches["configs.darkThemeToggle"]
+    @MainActor
+    func testAutoWalkCustomPresetsAddRemoveAndHumanizeToggle() {
+        let app = launchApp()
+        app.tabBars.buttons["Auto Walk"].tap()
+
+        // Verify Humanize Pace toggle lives in Auto Walk and defaults ON ("1")
+        let humanizeToggle = app.switches["autowalk.humanizeToggle"]
+        XCTAssertTrue(humanizeToggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(humanizeToggle.value as? String, "1")
+        humanizeToggle.switches.firstMatch.tap()
+        XCTAssertEqual(humanizeToggle.value as? String, "0")
+        humanizeToggle.switches.firstMatch.tap()
+        XCTAssertEqual(humanizeToggle.value as? String, "1")
+
+        // Add a custom preset ("Evening", 20 min, 120 spm -> 2,400 steps)
+        let addButton = app.buttons["autowalk.presets.addButton"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 5))
+        addButton.tap()
+
+        let titleField = app.textFields["autowalk.presetEditor.titleField"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        titleField.tap()
+        titleField.typeText("Evening")
+
+        let durationField = app.textFields["autowalk.presetEditor.durationField"]
+        replaceText(in: durationField, with: "20")
+
+        let paceField = app.textFields["autowalk.presetEditor.paceField"]
+        replaceText(in: paceField, with: "120")
+
+        app.buttons["autowalk.presetEditor.saveButton"].tap()
+
+        let customPreset = app.buttons["autowalk.preset.evening"]
+        XCTAssertTrue(customPreset.waitForExistence(timeout: 5))
+
+        let estimatedTotal = app.staticTexts["autowalk.estimatedTotal"]
+        XCTAssertTrue(estimatedTotal.waitForExistence(timeout: 5))
+        XCTAssertEqual(estimatedTotal.label, "2,400 steps")
+
+        // Enter Edit mode, scroll presets to reveal Evening, and delete it
+        app.buttons["autowalk.presets.editButton"].tap()
+        let strollPreset = app.buttons["autowalk.preset.stroll"]
+        if strollPreset.exists {
+            strollPreset.swipeLeft()
+        }
+        let deleteEvening = app.buttons["autowalk.preset.delete.evening"]
+        XCTAssertTrue(deleteEvening.waitForExistence(timeout: 5))
+        deleteEvening.tap()
+
+        let gonePredicate = NSPredicate(format: "exists == false")
+        expectation(for: gonePredicate, evaluatedWith: customPreset)
+        waitForExpectations(timeout: 5)
+    }
+
+    @MainActor
+    func testSettingsThemeToggleAndCustomDailyLimit() {
+        let app = launchApp()
+        app.tabBars.buttons["Settings"].tap()
+
+        let darkToggle = app.switches["settings.darkThemeToggle"]
         XCTAssertTrue(darkToggle.waitForExistence(timeout: 5))
         // Default theme must be Light (switch OFF = "0")
         XCTAssertEqual(darkToggle.value as? String, "0")
@@ -114,11 +178,22 @@ final class GaitFitUITests: XCTestCase {
         XCTAssertEqual(darkToggle.value as? String, "0")
 
         // Increment Daily Step Limit from 25,000 -> 26,000
-        let limitValue = app.staticTexts["configs.dailyLimit.value"]
+        let limitValue = app.staticTexts["settings.dailyLimit.value"]
         XCTAssertTrue(limitValue.waitForExistence(timeout: 5))
         XCTAssertEqual(limitValue.label, "25,000 steps")
 
-        app.buttons["configs.dailyLimit.increment"].tap()
+        app.buttons["settings.dailyLimit.increment"].tap()
         XCTAssertEqual(limitValue.label, "26,000 steps")
+
+        // Open custom daily limit sheet and enter 120,000
+        app.buttons["settings.dailyLimit.editButton"].tap()
+        let customField = app.textFields["settings.dailyLimit.customField"]
+        XCTAssertTrue(customField.waitForExistence(timeout: 5))
+        replaceText(in: customField, with: "120000")
+        app.buttons["settings.dailyLimit.saveButton"].tap()
+
+        let updatedLimitPredicate = NSPredicate(format: "label == %@", "120,000 steps")
+        expectation(for: updatedLimitPredicate, evaluatedWith: limitValue)
+        waitForExpectations(timeout: 5)
     }
 }
