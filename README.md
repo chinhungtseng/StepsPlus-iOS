@@ -1,8 +1,8 @@
 # GaitFit
 
-A lightweight, native iOS utility for simulating and managing Apple Health step data. Built with SwiftUI, HealthKit, ActivityKit, and App Intents.
+A lightweight, native iOS utility for simulating and managing Apple Health step data. Built with Swift 6, SwiftUI, HealthKit, ActivityKit, and App Intents.
 
-Originally developed as a testing tool for location-based apps and a companion utility for Adventure Sync games (such as Pikmin Bloom), **GaitFit** lets you safely inject, deduct, and simulate gradual walking data directly on your device — wrapped in a pure white Light Mode (default) and obsidian glass Dark Mode UI.
+Originally developed as a testing tool for location-based apps and a companion utility for Adventure Sync games (such as Pikmin Bloom), **GaitFit** lets you safely inject, deduct, and simulate gradual walking data directly on your device — wrapped in a Swiss Minimalist Pure White Light Mode (default) and Obsidian Glass Dark Mode UI with bespoke Light, Dark, and Tinted app icons.
 
 ---
 
@@ -37,22 +37,72 @@ View Apple Health's deduplicated daily total alongside per-source breakdowns wit
 
 ## Core Features
 
-* **Adaptive Light & Dark Design:** Pure white minimalist Light Theme by default with a one-tap switch (in both the header and **Configs > Appearance**) to a high-contrast obsidian glass Dark Theme.
-* **Drift-Free Background Execution:** Wall-clock monotonic timer (`AutoWalkManager`) paired with a cached, valid 1-second silent PCM WAV audio engine (with `AVAudioSession` interruption recovery) keeps Auto Walk accurate even while the screen is locked.
-* **Live Activities & Dynamic Island:** Real-time Lock Screen and Dynamic Island widget with OS-driven native countdown timers (`Text(timerInterval:countsDown:)`), circular completion gauges, and user-configurable step sync intervals (1–60s) with `NSSupportsLiveActivitiesFrequentUpdates` enabled.
+* **Adaptive Light & Dark Design:** Pure white minimalist Light Theme by default with a one-tap switch (in both the header and **Configs > Appearance**) to a high-contrast obsidian glass Dark Theme, paired with bespoke Light, Dark, and Tinted app icons.
+* **Drift-Free Background Execution:** Wall-clock monotonic timer (`AutoWalkManager`) paired with a cached, standards-compliant 1-second silent PCM WAV audio engine (with `AVAudioSession` interruption recovery) keeps Auto Walk accurate even while the screen is locked.
+* **Live Activities & Dynamic Island:** Adaptive Light/Dark Lock Screen and Dynamic Island widget (`GaitFitLiveActivity`) with OS-driven native countdown timers (`Text(timerInterval:countsDown:)`), circular completion gauges, and user-configurable step sync intervals (1–60s) with `NSSupportsLiveActivitiesFrequentUpdates` enabled.
 * **Humanized Pace:** Optional ±15% randomized variance per 10-second batch to mimic natural movement while reconciling to the exact target total. Can be toggled live mid-walk.
-* **Exact Deduction:** Queries past HealthKit records created by GaitFit, removes them safely, and re-saves any excess remainder so deducting e.g. 100 steps from a 10,000-step entry leaves 9,900 intact.
-* **Safety Safeguards:** Built-in 50,000-step single-injection cap, SQLite-aggregated `HKStatisticsQuery` daily maximum enforcement (with locked-screen fallback caching), and customizable approach warnings (50–95%).
+* **Exact Deduction:** Queries past HealthKit records created by GaitFit with bounded initial queries, removes them safely, and re-saves any excess remainder so deducting e.g. 100 steps from a 10,000-step entry leaves 9,900 intact.
+* **Safety Safeguards & Input Hardening:** Built-in 50,000-step single-injection cap, strict `StepInputValidator` checks (rejecting `NaN`, infinity, negative values, and overflow), SQLite-aggregated `HKStatisticsQuery` daily maximum enforcement (with locked-screen fallback caching), bounds-clamped settings, and customizable approach warnings (50–95%).
 * **Deduplicated Daily Statistics:** Displays Apple Health's exact deduplicated daily step total alongside per-source breakdowns (iPhone, Apple Watch, GaitFit) with pull-to-refresh.
 * **App Intents & Shortcuts:** Native `QuickInjectIntent` ("Inject steps in GaitFit") with confirmation prompts and full safeguard enforcement for Siri, Shortcuts, Control Center, and the Action Button.
-* **Session Restoration & Completion Alerts:** Automatic checkpointing restores interrupted Auto Walk sessions in a safe paused state and fires local completion banners in both foreground and background.
+* **Zero Third-Party Dependencies & Privacy-Safe Logging:** 100% native Apple frameworks, Swift 6 strict concurrency, and `OSLog` structured logging with zero unredacted `print()` output.
+
+---
+
+## Project Structure
+
+```text
+.
+├── GaitFit.xcodeproj/            # Xcode project (GaitFit, GaitFitWidget, GaitFitTests, GaitFitUITests)
+├── GaitFit/
+│   ├── App/                      # GaitFitApp, NotificationDelegate
+│   ├── Core/                     # HealthStepStore, StepManager, StepInputValidator, AppSettings, BackgroundAudioManager
+│   ├── Features/                 # Quick, AutoWalk, Stats, Configs, Root
+│   ├── Intents/                  # GaitFitIntents (App Intents & Shortcuts)
+│   ├── Shared/                   # WalkAttributes (shared with GaitFitWidget)
+│   ├── Theme/                    # AppTheme & Swiss Minimalist components
+│   └── Resources/                # Assets.xcassets (Light/Dark/Tinted AppIcon), Info.plist, GaitFit.entitlements
+├── GaitFitWidget/                # GaitFitWidgetBundle, GaitFitLiveActivity
+├── GaitFitTests/                 # 20 unit tests (validation, HealthKit logic, AutoWalk, WAV format)
+├── GaitFitUITests/               # End-to-end XCUITest regression suite
+├── scripts/
+│   ├── presubmit.sh              # Strict swift-format lint, security audit, unit & UI tests
+│   └── setup-git-flow.sh         # One-command local Git hooks & toolchain setup
+├── docs/DEVELOPMENT_WORKFLOW.md  # Branching model (main/dev/feat/hotfix) & GitHub Rulesets
+├── .githooks/                    # pre-commit, commit-msg (Conventional Commits), pre-push
+└── .github/
+    ├── workflows/                # ci.yml (Lint & Security, Unit Tests, E2E UI Tests) & release.yml
+    ├── rulesets/                 # Ready-to-import GitHub branch protection Rulesets (main & dev)
+    ├── CODEOWNERS
+    └── PULL_REQUEST_TEMPLATE.md
+```
+
+---
+
+## Development Workflow, Linting & Testing
+
+GaitFit follows a test-gated **`main` / `dev` / `feat/*` / `fix/*` / `hotfix/*`** workflow. Pull Requests cannot be merged into `main` until **`Lint & Security`**, **`Unit Tests`**, and **`E2E UI Tests`** all pass. See [docs/DEVELOPMENT_WORKFLOW.md](docs/DEVELOPMENT_WORKFLOW.md) for the complete branching, release, and GitHub Rulesets guide.
+
+```bash
+# One-time setup: enable local Git hooks (blocks direct main commits/pushes, enforces Conventional Commits)
+./scripts/setup-git-flow.sh
+
+# Fast check: strict swift-format lint + security/plist static audit
+./scripts/presubmit.sh --fast
+
+# Standard presubmit: lint + security audit + unit tests (GaitFitTests)
+./scripts/presubmit.sh
+
+# Full regression: lint + security audit + unit tests + E2E UI tests (GaitFitUITests)
+./scripts/presubmit.sh --ui-tests
+```
 
 ---
 
 ## Requirements
 
 * **iOS 18.0+**
-* **Xcode 16.0+** (for building and deploying)
+* **Xcode 16.0+** (Swift 6)
 * An active Apple ID (Free or Developer)
 
 ---
@@ -65,10 +115,10 @@ Because GaitFit reads and writes Apple Health data locally, it must be compiled 
    ```bash
    git clone https://github.com/chinhungtseng/StepsPlus-iOS.git
    ```
-2. Open `Step+.xcodeproj` in Xcode.
-3. Select the **Step+** and **StepsWidgetExtension** targets, go to **Signing & Capabilities**, enable **Automatically manage signing**, and select your Apple ID from the **Team** dropdown.
-4. Connect your iPhone to your Mac.
-5. On your iPhone, enable **Settings > Privacy & Security > Developer Mode** (requires a restart).
+2. Open `GaitFit.xcodeproj` in Xcode.
+3. Select the **GaitFit** and **GaitFitWidget** targets, go to **Signing & Capabilities**, enable **Automatically manage signing**, and select your Apple ID from the **Team** dropdown.
+4. Ensure the active scheme in Xcode's toolbar is set to **GaitFit** (not `GaitFitWidget`).
+5. Connect your iPhone to your Mac and enable **Settings > Privacy & Security > Developer Mode** (requires a restart).
 6. Select your iPhone as the run destination in Xcode and click **Run**.
 7. On your iPhone, go to **Settings > General > VPN & Device Management**, tap your Apple ID, and select **Trust**.
 

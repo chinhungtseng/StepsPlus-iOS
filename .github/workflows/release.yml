@@ -1,0 +1,43 @@
+name: GaitFit Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Verify & Draft Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify tag points to commit on main
+        run: |
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+            echo "ERROR: Release tags must point to a commit on main."
+            exit 1
+          fi
+
+      - name: Verify MARKETING_VERSION matches tag
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PROJECT_VERSION=$(grep -m1 'MARKETING_VERSION = ' GaitFit.xcodeproj/project.pbxproj | sed -E 's/.*= ([0-9.]+);/\1/')
+          echo "Tag version:     $TAG_VERSION"
+          echo "Project version: $PROJECT_VERSION"
+          if [[ "$TAG_VERSION" != "$PROJECT_VERSION" ]]; then
+            echo "ERROR: MARKETING_VERSION ($PROJECT_VERSION) does not match tag ($TAG_VERSION)."
+            exit 1
+          fi
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
