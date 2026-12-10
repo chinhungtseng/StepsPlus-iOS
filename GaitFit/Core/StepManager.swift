@@ -1,0 +1,243 @@
+import Foundation
+import Observation
+
+struct StepInjectionResult: Equatable, Sendable {
+    let success: Bool
+    let message: String?
+    let warning: String?
+}
+
+@MainActor
+@Observable
+final class StepManager {
+    static let shared = StepManager()
+    nonisolated static let maxSingleInjection: Double = StepInputValidator.maxSingleInjection
+
+    private(set) var todaySteps: Double = 0
+    private(set) var hasLoadedTodaySteps: Bool = false
+
+    @ObservationIgnored private var store: any HealthStepStore
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let calendar: Calendar
+    @ObservationIgnored private let nowProvider: () -> Date
+    @ObservationIgnored private var cachedDayStart: Date?
+
+    init(
+        store: any HealthStepStore = LiveHealthStepStore(),
+        defaults: UserDefaults = .standard,
+        calendar: Calendar = .current,
+        nowProvider: @escaping () -> Date = Date.init
+    ) {
+        self.store = store
+        self.defaults = defaults
+        self.calendar = calendar
+        self.nowProvider = nowProvider
+    }
+
+    nonisolated deinit {}
+
+    #if DEBUG
+        func configureForTesting(store: any HealthStepStore) {
+            self.store = store
+            self.cachedDayStart = nil
+            self.todaySteps = 0
+            self.hasLoadedTodaySteps = false
+        }
+    #endif
+
+    // --- ADD STEPS ---
+    func inject(
+        steps: Double,
+        completion: @escaping @MainActor (Bool, String) -> Void
+    ) {
+        guard steps.isFinite, steps > 0 else {
+            completion(false, StepValidationError.nonPositive.localizedDescription)
+            return
+        }
+
+        guard steps <= Self.maxSingleInjection else {
+            completion(
+                false,
+                StepValidationError.exceedsSingleInjectionCap(max: Int(Self.maxSingleInjection))
+                    .localizedDescription
+            )
+            return
+        }
+
+        store.saveSteps(steps) { [weak self] success, message in
+            if success {
+                self?.recordCachedDelta(steps)
+            }
+            completion(success, message)
+        }
+    }
+
+    // --- DEDUCT STEPS ---
+    func deduct(
+        stepsToRemove: Double,
+        completion: @escaping @MainActor (Bool, String) -> Void
+    ) {
+        guard stepsToRemove.isFinite, stepsToRemove > 0 else {
+            completion(false, StepValidationError.nonPositive.localizedDescription)
+            return
+        }
+
+        store.deductAppSteps(stepsToRemove) { [weak self] outcome in
+            if outcome.success {
+                self?.recordCachedDelta(-outcome.actualDeducted)
+            }
+            completion(outcome.success, outcome.message)
+        }
+    }
+
+    // --- FETCH STATISTICS ---
+    func fetchTodayStepStats(
+        completion: @escaping @MainActor (TodayStepStats) -> Void
+    ) {
+        store.fetchTodayStepStats { [weak self] stats in
+            if let self {
+                let dayStart = self.calendar.startOfDay(for: self.nowProvider())
+                self.updateCachedTodaySteps(stats.totalSteps, dayStart: dayStart)
+            }
+            completion(stats)
+        }
+    }
+
+    func fetchTodayStepStats() async -> TodayStepStats {
+        await withCheckedContinuation { continuation in
+            fetchTodayStepStats { stats in
+                continuation.resume(returning: stats)
+            }
+        }
+    }
+
+    func refreshTodayTotalAsync() async {
+        await withCheckedContinuation { continuation in
+            store.fetchTodayTotalSteps(requestWritePermission: false) { [weak self] total, succeeded in
+                if succeeded, let self {
+                    let dayStart = self.calendar.startOfDay(for: self.nowProvider())
+                    self.updateCachedTodaySteps(total, dayStart: dayStart)
+                }
+                continuation.resume()
+            }
+        }
+    }
+
+    // --- SAFE INJECTION WITH USER LIMITS ---
+    func injectSafely(
+        steps: Double,
+        completion: @escaping @MainActor (StepInjectionResult) -> Void
+    ) {
+        guard steps.isFinite, steps > 0 else {
+            completion(
+                StepInjectionResult(
+                    success: false,
+                    message: StepValidationError.nonPositive.localizedDescription,
+                    warning: nil
+                )
+            )
+            return
+        }
+
+        guard steps <= Self.maxSingleInjection else {
+            completion(
+                StepInjectionResult(
+                    success: false,
+                    message: StepValidationError.exceedsSingleInjectionCap(
+                        max: Int(Self.maxSingleInjection)
+                    ).localizedDescription,
+                    warning: nil
+                )
+            )
+            return
+        }
+
+        let settings = AppSettingsReader.load(from: defaults)
+
+        if !settings.enableDailyLimit {
+            inject(steps: steps) { success, message in
+                completion(StepInjectionResult(success: success, message: message, warning: nil))
+            }
+            return
+        }
+
+        store.fetchTodayTotalSteps(requestWritePermission: true) { [weak self] fetchedTotal, succeeded in
+            guard let self else { return }
+
+            let currentTotal: Double
+            if succeeded {
+                let dayStart = self.calendar.startOfDay(for: self.nowProvider())
+                self.updateCachedTodaySteps(fetchedTotal, dayStart: dayStart)
+                currentTotal = fetchedTotal
+            } else {
+                // Device may be locked (HealthKit reads inaccessible); fall back to today's cached total
+                currentTotal = self.currentCachedTodaySteps()
+            }
+
+            let newTotal = currentTotal + steps
+
+            if newTotal > Double(settings.dailyStepLimit) {
+                let overage = Int((newTotal - Double(settings.dailyStepLimit)).rounded(.up))
+                completion(
+                    StepInjectionResult(
+                        success: false,
+                        message:
+                            "Daily Limit Reached!\nThis injection exceeds your maximum by \(overage.formatted(.number)) steps.",
+                        warning: nil
+                    )
+                )
+                return
+            }
+
+            var warning: String?
+            if settings.enableThresholdAlert {
+                let thresholdSteps =
+                    Double(settings.dailyStepLimit)
+                    * (Double(settings.thresholdPercentage) / 100.0)
+                if newTotal >= thresholdSteps && currentTotal < thresholdSteps {
+                    warning =
+                        "You have reached \(settings.thresholdPercentage)% of your daily limit (\(Int(newTotal.rounded()).formatted(.number)) / \(settings.dailyStepLimit.formatted(.number)) steps)."
+                }
+            }
+
+            self.inject(steps: steps) { success, message in
+                completion(StepInjectionResult(success: success, message: message, warning: warning))
+            }
+        }
+    }
+
+    func injectSafely(steps: Double) async -> StepInjectionResult {
+        await withCheckedContinuation { continuation in
+            injectSafely(steps: steps) { result in
+                continuation.resume(returning: result)
+            }
+        }
+    }
+
+    private func updateCachedTodaySteps(_ total: Double, dayStart: Date) {
+        cachedDayStart = dayStart
+        todaySteps = max(0, total)
+        hasLoadedTodaySteps = true
+    }
+
+    private func currentCachedTodaySteps() -> Double {
+        let todayStart = calendar.startOfDay(for: nowProvider())
+        if cachedDayStart == todayStart {
+            return todaySteps
+        }
+        cachedDayStart = todayStart
+        todaySteps = 0
+        return 0
+    }
+
+    private func recordCachedDelta(_ delta: Double) {
+        let todayStart = calendar.startOfDay(for: nowProvider())
+        if cachedDayStart == todayStart {
+            todaySteps = max(0, todaySteps + delta)
+        } else {
+            cachedDayStart = todayStart
+            todaySteps = max(0, delta)
+        }
+        hasLoadedTodaySteps = true
+    }
+}

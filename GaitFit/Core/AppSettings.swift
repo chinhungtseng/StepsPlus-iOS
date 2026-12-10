@@ -1,0 +1,73 @@
+import Foundation
+
+nonisolated enum AppSettingsKey {
+    static let isDarkMode = "isDarkMode"
+    static let enableDailyLimit = "enableDailyLimit"
+    static let dailyStepLimit = "dailyStepLimit"
+    static let enableThresholdAlert = "enableThresholdAlert"
+    static let thresholdPercentage = "thresholdPercentage"
+    static let humanizeData = "humanizeData"
+    static let enableLiveActivity = "enableLiveActivity"
+    static let liveActivityInterval = "liveActivityInterval"
+}
+
+nonisolated enum AppSettingsBounds {
+    static let dailyStepLimitRange = 5_000...100_000
+    static let defaultDailyStepLimit = 25_000
+
+    static let thresholdPercentageRange = 50...95
+    static let defaultThresholdPercentage = 80
+
+    static let liveActivityIntervalRange = 1...60
+    static let defaultLiveActivityInterval = 15
+}
+
+nonisolated struct AppSettingsReader: Sendable {
+    let isDarkMode: Bool
+    let enableDailyLimit: Bool
+    let dailyStepLimit: Int
+    let enableThresholdAlert: Bool
+    let thresholdPercentage: Int
+    let humanizeData: Bool
+    let enableLiveActivity: Bool
+    let liveActivityInterval: Int
+
+    static func load(from defaults: UserDefaults = .standard) -> AppSettingsReader {
+        let isDarkMode = (defaults.object(forKey: AppSettingsKey.isDarkMode) as? Bool) ?? false
+        let enableDailyLimit = (defaults.object(forKey: AppSettingsKey.enableDailyLimit) as? Bool) ?? true
+        let rawDailyLimit =
+            (defaults.object(forKey: AppSettingsKey.dailyStepLimit) as? Int)
+            ?? AppSettingsBounds.defaultDailyStepLimit
+        let enableThresholdAlert =
+            (defaults.object(forKey: AppSettingsKey.enableThresholdAlert) as? Bool) ?? false
+        let rawThreshold =
+            (defaults.object(forKey: AppSettingsKey.thresholdPercentage) as? Int)
+            ?? AppSettingsBounds.defaultThresholdPercentage
+        let humanizeData = (defaults.object(forKey: AppSettingsKey.humanizeData) as? Bool) ?? true
+        let enableLiveActivity =
+            (defaults.object(forKey: AppSettingsKey.enableLiveActivity) as? Bool) ?? true
+        let rawInterval =
+            (defaults.object(forKey: AppSettingsKey.liveActivityInterval) as? Int)
+            ?? AppSettingsBounds.defaultLiveActivityInterval
+
+        return AppSettingsReader(
+            isDarkMode: isDarkMode,
+            enableDailyLimit: enableDailyLimit,
+            dailyStepLimit: min(
+                AppSettingsBounds.dailyStepLimitRange.upperBound,
+                max(AppSettingsBounds.dailyStepLimitRange.lowerBound, rawDailyLimit)
+            ),
+            enableThresholdAlert: enableThresholdAlert,
+            thresholdPercentage: min(
+                AppSettingsBounds.thresholdPercentageRange.upperBound,
+                max(AppSettingsBounds.thresholdPercentageRange.lowerBound, rawThreshold)
+            ),
+            humanizeData: humanizeData,
+            enableLiveActivity: enableLiveActivity,
+            liveActivityInterval: min(
+                AppSettingsBounds.liveActivityIntervalRange.upperBound,
+                max(AppSettingsBounds.liveActivityIntervalRange.lowerBound, rawInterval)
+            )
+        )
+    }
+}

@@ -1,0 +1,411 @@
+import SwiftUI
+
+struct QuickInjectView: View {
+    private var stepManager = StepManager.shared
+    private let maxSteps: Double = StepManager.maxSingleInjection
+
+    @AppStorage(AppSettingsKey.enableDailyLimit) private var enableDailyLimit = true
+    @AppStorage(AppSettingsKey.dailyStepLimit) private var dailyStepLimit = AppSettingsBounds.defaultDailyStepLimit
+
+    @State private var isAdding = true
+    @State private var isProcessing = false
+    @State private var customStepsString = ""
+    @State private var showConfirmation = false
+    @State private var pendingSteps: Double = 0
+    @State private var showResultAlert = false
+    @State private var alertMessage = ""
+    @State private var showToast = false
+    @State private var toastMessage = ""
+    @State private var toastDismissTask: Task<Void, Never>?
+    @State private var tapHapticCount = 0
+    @State private var successHapticCount = 0
+    @FocusState private var isCustomFieldFocused: Bool
+    @Namespace private var modeNamespace
+
+    private let presets: [Int] = [100, 1_000, 2_000, 3_000, 5_000, 10_000]
+    private let columns = [
+        GridItem(.flexible(), spacing: 12),
+        GridItem(.flexible(), spacing: 12),
+    ]
+
+    private var activeTint: Color {
+        isAdding ? AppTheme.accent : AppTheme.destructive
+    }
+
+    private var dailyProgressRatio: Double {
+        guard dailyStepLimit > 0 else { return 0 }
+        return min(1.0, max(0.0, stepManager.todaySteps / Double(dailyStepLimit)))
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            AppTheme.canvas.ignoresSafeArea()
+            AmbientHeaderGlow(tint: activeTint)
+
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 15) {
+                    // Header
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(Bundle.main.appName)
+                                .font(.system(size: 30, weight: .bold, design: .rounded))
+                                .foregroundStyle(AppTheme.ink)
+                                .accessibilityIdentifier("quick.title")
+                            Text(isAdding ? "Instant Apple Health step control" : "Safely remove app-logged steps")
+                                .font(.system(size: 13))
+                                .foregroundStyle(AppTheme.mutedInk)
+                        }
+
+                        Spacer()
+
+                        ThemeToggleButton()
+                    }
+                    .padding(.top, 8)
+
+                    // Live Today Progress Banner
+                    if stepManager.hasLoadedTodaySteps {
+                        VStack(spacing: 10) {
+                            HStack(alignment: .firstTextBaseline) {
+                                HStack(spacing: 6) {
+                                    Circle()
+                                        .fill(AppTheme.accent)
+                                        .frame(width: 7, height: 7)
+                                    Text("TODAY")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .tracking(1.1)
+                                        .foregroundStyle(AppTheme.mutedInk)
+                                }
+
+                                Spacer()
+
+                                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                    Text(Int(stepManager.todaySteps.rounded()).formatted(.number))
+                                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                                        .monospacedDigit()
+                                        .contentTransition(.numericText())
+                                        .foregroundStyle(AppTheme.ink)
+                                        .accessibilityIdentifier("quick.todaySteps")
+                                    if enableDailyLimit {
+                                        Text("/ \(dailyStepLimit.formatted(.number))")
+                                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                                            .monospacedDigit()
+                                            .foregroundStyle(AppTheme.mutedInk)
+                                    } else {
+                                        Text("steps")
+                                            .font(.system(size: 12, weight: .medium))
+                                            .foregroundStyle(AppTheme.mutedInk)
+                                    }
+                                }
+                            }
+
+                            if enableDailyLimit {
+                                MinimalProgressBar(
+                                    progress: dailyProgressRatio,
+                                    tint: dailyProgressRatio >= 0.95 ? AppTheme.warning : AppTheme.accent,
+                                    secondaryTint: dailyProgressRatio >= 0.95
+                                        ? AppTheme.destructive
+                                        : AppTheme.accentSecondary,
+                                    height: 5
+                                )
+                            }
+                        }
+                        .fancyCard(cornerRadius: 18, padding: 14)
+                    }
+
+                    // Matched-Geometry Sliding Mode Toggle
+                    HStack(spacing: 4) {
+                        modeButton(
+                            title: "Add Steps",
+                            symbol: "plus",
+                            selected: isAdding,
+                            tint: AppTheme.accent,
+                            identifier: "quick.mode.add"
+                        ) {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                                isAdding = true
+                            }
+                        }
+                        modeButton(
+                            title: "Deduct",
+                            symbol: "minus",
+                            selected: !isAdding,
+                            tint: AppTheme.destructive,
+                            identifier: "quick.mode.deduct"
+                        ) {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                                isAdding = false
+                            }
+                        }
+                    }
+                    .padding(4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(AppTheme.subtleFill)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(AppTheme.border, lineWidth: 1)
+                    )
+
+                    // Quick Presets
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeaderLabel(title: "Quick Presets")
+
+                        LazyVGrid(columns: columns, spacing: 10) {
+                            ForEach(presets, id: \.self) { steps in
+                                Button {
+                                    tapHapticCount += 1
+                                    prepareForAction(steps: Double(steps))
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 5) {
+                                        HStack {
+                                            ZStack {
+                                                Circle()
+                                                    .fill(activeTint.opacity(0.12))
+                                                    .frame(width: 24, height: 24)
+                                                Image(systemName: isAdding ? "plus" : "minus")
+                                                    .font(.system(size: 10, weight: .bold))
+                                                    .foregroundStyle(activeTint)
+                                            }
+                                            Spacer()
+                                            Image(systemName: isAdding ? "arrow.up.right" : "arrow.down.right")
+                                                .font(.system(size: 11, weight: .semibold))
+                                                .foregroundStyle(AppTheme.mutedInk.opacity(0.55))
+                                        }
+
+                                        Text(steps.formatted(.number))
+                                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                                            .monospacedDigit()
+                                            .foregroundStyle(AppTheme.ink)
+
+                                        Text("steps")
+                                            .font(.system(size: 11.5, weight: .medium))
+                                            .foregroundStyle(AppTheme.mutedInk)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .fancyCard(cornerRadius: 18, padding: 13)
+                                    .opacity(isProcessing ? 0.55 : 1.0)
+                                }
+                                .buttonStyle(ScalePressButtonStyle())
+                                .disabled(isProcessing)
+                                .accessibilityIdentifier("quick.preset.\(steps)")
+                            }
+                        }
+                    }
+
+                    // Custom Amount
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeaderLabel(title: "Custom Amount")
+
+                        HStack(spacing: 12) {
+                            HStack(spacing: 8) {
+                                Text(isAdding ? "+" : "−")
+                                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                                    .foregroundStyle(activeTint)
+
+                                TextField("Up to \(Int(maxSteps).formatted(.number))", text: $customStepsString)
+                                    .keyboardType(.numberPad)
+                                    .focused($isCustomFieldFocused)
+                                    .font(.system(size: 18, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
+                                    .disabled(isProcessing)
+                                    .accessibilityIdentifier("quick.customField")
+
+                                if !customStepsString.isEmpty {
+                                    Text("steps")
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(AppTheme.mutedInk)
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 14)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(AppTheme.subtleFill)
+                            )
+
+                            Button {
+                                tapHapticCount += 1
+                                isCustomFieldFocused = false
+                                switch StepInputValidator.parseStepCount(customStepsString, clampToCap: true) {
+                                case .success(let steps):
+                                    prepareForAction(steps: steps)
+                                    customStepsString = ""
+                                case .failure(let error):
+                                    alertMessage = error.localizedDescription
+                                    showResultAlert = true
+                                }
+                            } label: {
+                                Group {
+                                    if isProcessing {
+                                        ProgressView()
+                                            .tint(AppTheme.ctaForeground)
+                                    } else {
+                                        Image(systemName: isAdding ? "arrow.up" : "arrow.down")
+                                            .font(.system(size: 17, weight: .bold))
+                                            .foregroundStyle(
+                                                customStepsString.isEmpty ? AppTheme.mutedInk : Color.white
+                                            )
+                                    }
+                                }
+                                .frame(width: 50, height: 50)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(
+                                            (customStepsString.isEmpty && !isProcessing)
+                                                ? AnyShapeStyle(AppTheme.subtleFill)
+                                                : (isAdding
+                                                    ? AnyShapeStyle(AppTheme.accentGradient)
+                                                    : AnyShapeStyle(AppTheme.destructiveGradient))
+                                        )
+                                )
+                                .shadow(
+                                    color: (customStepsString.isEmpty && !isProcessing)
+                                        ? .clear
+                                        : activeTint.opacity(0.28),
+                                    radius: 10,
+                                    x: 0,
+                                    y: 4
+                                )
+                            }
+                            .buttonStyle(ScalePressButtonStyle())
+                            .disabled(customStepsString.isEmpty || isProcessing)
+                            .accessibilityIdentifier("quick.customSubmit")
+                        }
+                        .fancyCard(
+                            cornerRadius: 20,
+                            padding: 12,
+                            highlightTint: isCustomFieldFocused ? activeTint : nil
+                        )
+                        .animation(.easeInOut(duration: 0.2), value: isCustomFieldFocused)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 36)
+            }
+            .scrollDismissesKeyboard(.interactively)
+
+            if showToast {
+                FloatingToastPill(message: toastMessage)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .padding(.top, 12)
+                    .zIndex(1)
+            }
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: tapHapticCount)
+        .sensoryFeedback(.success, trigger: successHapticCount)
+        .task {
+            await stepManager.refreshTodayTotalAsync()
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { isCustomFieldFocused = false }
+                    .fontWeight(.semibold)
+            }
+        }
+        .alert("Confirm Action", isPresented: $showConfirmation) {
+            Button("Cancel", role: .cancel) {}
+            Button(isAdding ? "Add" : "Deduct", role: isAdding ? .none : .destructive) {
+                executeAction()
+            }
+        } message: {
+            Text(
+                "Are you sure you want to \(isAdding ? "add" : "deduct") \(Int(pendingSteps).formatted(.number)) steps?"
+            )
+        }
+        .alert("Notice", isPresented: $showResultAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(alertMessage)
+        }
+    }
+
+    private func modeButton(
+        title: String,
+        symbol: String,
+        selected: Bool,
+        tint: Color,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            tapHapticCount += 1
+            action()
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(selected ? tint : AppTheme.mutedInk)
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(selected ? AppTheme.ink : AppTheme.mutedInk)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(AppTheme.surface)
+                        .shadow(color: Color.black.opacity(0.08), radius: 8, x: 0, y: 2)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(AppTheme.borderLeading, lineWidth: 0.75)
+                        )
+                        .matchedGeometryEffect(id: "QuickModeThumb", in: modeNamespace)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(isProcessing)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func prepareForAction(steps: Double) {
+        var finalSteps = steps.rounded()
+        if !finalSteps.isFinite || finalSteps <= 0 {
+            alertMessage = StepValidationError.nonPositive.localizedDescription
+            showResultAlert = true
+            return
+        }
+        if finalSteps > maxSteps { finalSteps = maxSteps }
+        pendingSteps = finalSteps
+        showConfirmation = true
+    }
+
+    private func executeAction() {
+        guard !isProcessing else { return }
+        isProcessing = true
+
+        let handleResult: @MainActor (StepInjectionResult) -> Void = { result in
+            isProcessing = false
+            if result.success {
+                if let warningText = result.warning {
+                    alertMessage = warningText
+                    showResultAlert = true
+                } else {
+                    toastMessage = result.message ?? "Success!"
+                    successHapticCount += 1
+                    toastDismissTask?.cancel()
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showToast = true }
+                    toastDismissTask = Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(2.5))
+                        guard !Task.isCancelled else { return }
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showToast = false }
+                    }
+                }
+            } else {
+                alertMessage = result.message ?? "An unknown error occurred."
+                showResultAlert = true
+            }
+        }
+
+        if isAdding {
+            stepManager.injectSafely(steps: pendingSteps, completion: handleResult)
+        } else {
+            stepManager.deduct(stepsToRemove: pendingSteps) { success, message in
+                handleResult(StepInjectionResult(success: success, message: message, warning: nil))
+            }
+        }
+    }
+}
