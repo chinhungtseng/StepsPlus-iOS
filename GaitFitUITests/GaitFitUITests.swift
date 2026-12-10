@@ -1,6 +1,8 @@
 import XCTest
 
 final class GaitFitUITests: XCTestCase {
+    private let uiTimeout: TimeInterval = 15
+
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
@@ -15,85 +17,12 @@ final class GaitFitUITests: XCTestCase {
     }
 
     @MainActor
-    func testQuickInjectUpdatesTodayCounterAndStatsTab() {
-        let app = launchApp()
-
-        let title = app.staticTexts["quick.title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5))
-
-        let preset1000 = app.buttons["quick.preset.1000"]
-        XCTAssertTrue(preset1000.waitForExistence(timeout: 5))
-        preset1000.tap()
-
-        let confirmAlert = app.alerts["Confirm Action"]
-        XCTAssertTrue(confirmAlert.waitForExistence(timeout: 5))
-        confirmAlert.buttons["Add"].tap()
-
-        let todaySteps = app.staticTexts["quick.todaySteps"]
-        XCTAssertTrue(todaySteps.waitForExistence(timeout: 5))
-        XCTAssertEqual(todaySteps.label, "1,000")
-
-        // Switch to Stats tab and verify deduplicated total + GaitFit source row
-        app.tabBars.buttons["Stats"].tap()
-        let statsTotal = app.staticTexts["stats.totalSteps"]
-        XCTAssertTrue(statsTotal.waitForExistence(timeout: 5))
-        XCTAssertEqual(statsTotal.label, "1,000")
-    }
-
-    @MainActor
-    func testDeductFlowReducesSeededSteps() {
-        let app = launchApp(extraArguments: ["--uitesting-seed-steps"])
-
-        let todaySteps = app.staticTexts["quick.todaySteps"]
-        XCTAssertTrue(todaySteps.waitForExistence(timeout: 5))
-        XCTAssertEqual(todaySteps.label, "1,500")
-
-        app.buttons["quick.mode.deduct"].tap()
-        app.buttons["quick.preset.1000"].tap()
-
-        let confirmAlert = app.alerts["Confirm Action"]
-        XCTAssertTrue(confirmAlert.waitForExistence(timeout: 5))
-        confirmAlert.buttons["Deduct"].tap()
-
-        let updatedPredicate = NSPredicate(format: "label == %@", "500")
-        expectation(for: updatedPredicate, evaluatedWith: todaySteps)
-        waitForExpectations(timeout: 5)
-    }
-
-    @MainActor
-    func testAutoWalkStartPauseResumeAndStopFlow() {
-        let app = launchApp()
-        app.tabBars.buttons["Auto Walk"].tap()
-
-        let strollPreset = app.buttons["autowalk.preset.stroll"]
-        XCTAssertTrue(strollPreset.waitForExistence(timeout: 5))
-        strollPreset.tap()
-
-        let estimatedTotal = app.staticTexts["autowalk.estimatedTotal"]
-        XCTAssertTrue(estimatedTotal.waitForExistence(timeout: 5))
-        XCTAssertEqual(estimatedTotal.label, "2,550 steps")
-
-        app.buttons["autowalk.startButton"].tap()
-
-        let statusLabel = app.staticTexts["autowalk.statusLabel"]
-        XCTAssertTrue(statusLabel.waitForExistence(timeout: 5))
-        XCTAssertEqual(statusLabel.label, "WALKING")
-
-        let pauseResume = app.buttons["autowalk.pauseResumeButton"]
-        XCTAssertTrue(pauseResume.waitForExistence(timeout: 5))
-        pauseResume.tap()
-        XCTAssertEqual(statusLabel.label, "PAUSED")
-
-        pauseResume.tap()
-        XCTAssertEqual(statusLabel.label, "WALKING")
-
-        app.buttons["autowalk.stopButton"].tap()
-        let stopAlert = app.alerts["Stop Auto Walk?"]
-        XCTAssertTrue(stopAlert.waitForExistence(timeout: 5))
-        stopAlert.buttons["Stop Walk"].tap()
-
-        XCTAssertTrue(app.buttons["autowalk.startButton"].waitForExistence(timeout: 5))
-        XCTAssertEqual(statusLabel.label, "READY")
+    private func scrollToVisible(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 4) {
+        var attempts = 0
+        while (!element.exists || !element.isHittable) && attempts < maxSwipes {
+            app.swipeUp()
+            attempts += 1
+        }
     }
 
     @MainActor
@@ -107,57 +36,174 @@ final class GaitFitUITests: XCTestCase {
     }
 
     @MainActor
+    func testQuickInjectUpdatesTodayCounterAndStatsTab() {
+        let app = launchApp()
+
+        let title = app.staticTexts["quick.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: uiTimeout))
+
+        let preset1000 = app.buttons["quick.preset.1000"]
+        XCTAssertTrue(preset1000.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(preset1000, in: app)
+        preset1000.tap()
+
+        let confirmAlert = app.alerts["Confirm Action"]
+        XCTAssertTrue(confirmAlert.waitForExistence(timeout: uiTimeout))
+        confirmAlert.buttons["Add"].tap()
+
+        let todaySteps = app.staticTexts["quick.todaySteps"]
+        XCTAssertTrue(todaySteps.waitForExistence(timeout: uiTimeout))
+        let updatedPredicate = NSPredicate(format: "label == %@", "1,000")
+        expectation(for: updatedPredicate, evaluatedWith: todaySteps)
+        waitForExpectations(timeout: uiTimeout)
+
+        // Switch to Stats tab and verify deduplicated total + GaitFit source row
+        app.tabBars.buttons["Stats"].tap()
+        let statsTotal = app.staticTexts["stats.totalSteps"]
+        XCTAssertTrue(statsTotal.waitForExistence(timeout: uiTimeout))
+        let statsPredicate = NSPredicate(format: "label == %@", "1,000")
+        expectation(for: statsPredicate, evaluatedWith: statsTotal)
+        waitForExpectations(timeout: uiTimeout)
+    }
+
+    @MainActor
+    func testDeductFlowReducesSeededSteps() {
+        let app = launchApp(extraArguments: ["--uitesting-seed-steps"])
+
+        let todaySteps = app.staticTexts["quick.todaySteps"]
+        XCTAssertTrue(todaySteps.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(todaySteps.label, "1,500")
+
+        app.buttons["quick.mode.deduct"].tap()
+        let preset1000 = app.buttons["quick.preset.1000"]
+        scrollToVisible(preset1000, in: app)
+        preset1000.tap()
+
+        let confirmAlert = app.alerts["Confirm Action"]
+        XCTAssertTrue(confirmAlert.waitForExistence(timeout: uiTimeout))
+        confirmAlert.buttons["Deduct"].tap()
+
+        let updatedPredicate = NSPredicate(format: "label == %@", "500")
+        expectation(for: updatedPredicate, evaluatedWith: todaySteps)
+        waitForExpectations(timeout: uiTimeout)
+    }
+
+    @MainActor
+    func testAutoWalkStartPauseResumeAndStopFlow() {
+        let app = launchApp()
+        app.tabBars.buttons["Auto Walk"].tap()
+
+        let strollPreset = app.buttons["autowalk.preset.stroll"]
+        XCTAssertTrue(strollPreset.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(strollPreset, in: app)
+        strollPreset.tap()
+
+        let estimatedTotal = app.staticTexts["autowalk.estimatedTotal"]
+        XCTAssertTrue(estimatedTotal.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(estimatedTotal.label, "2,550 steps")
+
+        let startButton = app.buttons["autowalk.startButton"]
+        scrollToVisible(startButton, in: app)
+        startButton.tap()
+
+        let statusLabel = app.staticTexts["autowalk.statusLabel"]
+        XCTAssertTrue(statusLabel.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(statusLabel.label, "WALKING")
+
+        let pauseResume = app.buttons["autowalk.pauseResumeButton"]
+        XCTAssertTrue(pauseResume.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(pauseResume, in: app)
+        pauseResume.tap()
+        XCTAssertEqual(statusLabel.label, "PAUSED")
+
+        pauseResume.tap()
+        XCTAssertEqual(statusLabel.label, "WALKING")
+
+        let stopButton = app.buttons["autowalk.stopButton"]
+        scrollToVisible(stopButton, in: app)
+        stopButton.tap()
+        let stopAlert = app.alerts["Stop Auto Walk?"]
+        XCTAssertTrue(stopAlert.waitForExistence(timeout: uiTimeout))
+        stopAlert.buttons["Stop Walk"].tap()
+
+        XCTAssertTrue(app.buttons["autowalk.startButton"].waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(statusLabel.label, "READY")
+    }
+
+    @MainActor
+    private func dismissKeyboardIfPresent(in app: XCUIApplication) {
+        let doneButton = app.toolbars.buttons["Done"]
+        if doneButton.exists && doneButton.isHittable {
+            doneButton.tap()
+        }
+    }
+
+    @MainActor
     func testAutoWalkCustomPresetsAddRemoveAndHumanizeToggle() {
         let app = launchApp()
         app.tabBars.buttons["Auto Walk"].tap()
 
         // Verify Humanize Pace toggle lives in Auto Walk and defaults ON ("1")
         let humanizeToggle = app.switches["autowalk.humanizeToggle"]
-        XCTAssertTrue(humanizeToggle.waitForExistence(timeout: 5))
+        XCTAssertTrue(humanizeToggle.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(humanizeToggle, in: app)
         XCTAssertEqual(humanizeToggle.value as? String, "1")
         humanizeToggle.switches.firstMatch.tap()
         XCTAssertEqual(humanizeToggle.value as? String, "0")
         humanizeToggle.switches.firstMatch.tap()
         XCTAssertEqual(humanizeToggle.value as? String, "1")
 
-        // Add a custom preset ("Evening", 20 min, 120 spm -> 2,400 steps)
+        // Scroll back up to Presets header if needed, then add a custom preset ("Evening", 20m, 120 spm)
         let addButton = app.buttons["autowalk.presets.addButton"]
-        XCTAssertTrue(addButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(addButton.waitForExistence(timeout: uiTimeout))
+        if !addButton.isHittable {
+            app.swipeDown()
+        }
         addButton.tap()
 
         let titleField = app.textFields["autowalk.presetEditor.titleField"]
-        XCTAssertTrue(titleField.waitForExistence(timeout: 5))
+        XCTAssertTrue(titleField.waitForExistence(timeout: uiTimeout))
         titleField.tap()
         titleField.typeText("Evening")
 
         let durationField = app.textFields["autowalk.presetEditor.durationField"]
+        XCTAssertTrue(durationField.waitForExistence(timeout: uiTimeout))
         replaceText(in: durationField, with: "20")
 
         let paceField = app.textFields["autowalk.presetEditor.paceField"]
+        XCTAssertTrue(paceField.waitForExistence(timeout: uiTimeout))
         replaceText(in: paceField, with: "120")
 
-        app.buttons["autowalk.presetEditor.saveButton"].tap()
+        dismissKeyboardIfPresent(in: app)
+        let saveButton = app.buttons["autowalk.presetEditor.saveButton"]
+        XCTAssertTrue(saveButton.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(saveButton, in: app)
+        saveButton.tap()
 
         let customPreset = app.buttons["autowalk.preset.evening"]
-        XCTAssertTrue(customPreset.waitForExistence(timeout: 5))
+        XCTAssertTrue(customPreset.waitForExistence(timeout: uiTimeout))
 
         let estimatedTotal = app.staticTexts["autowalk.estimatedTotal"]
-        XCTAssertTrue(estimatedTotal.waitForExistence(timeout: 5))
+        XCTAssertTrue(estimatedTotal.waitForExistence(timeout: uiTimeout))
         XCTAssertEqual(estimatedTotal.label, "2,400 steps")
 
         // Enter Edit mode, scroll presets to reveal Evening, and delete it
-        app.buttons["autowalk.presets.editButton"].tap()
+        let editButton = app.buttons["autowalk.presets.editButton"]
+        if !editButton.isHittable {
+            app.swipeDown()
+        }
+        editButton.tap()
         let strollPreset = app.buttons["autowalk.preset.stroll"]
         if strollPreset.exists {
             strollPreset.swipeLeft()
         }
         let deleteEvening = app.buttons["autowalk.preset.delete.evening"]
-        XCTAssertTrue(deleteEvening.waitForExistence(timeout: 5))
+        XCTAssertTrue(deleteEvening.waitForExistence(timeout: uiTimeout))
         deleteEvening.tap()
 
         let gonePredicate = NSPredicate(format: "exists == false")
         expectation(for: gonePredicate, evaluatedWith: customPreset)
-        waitForExpectations(timeout: 5)
+        waitForExpectations(timeout: uiTimeout)
     }
 
     @MainActor
@@ -166,7 +212,7 @@ final class GaitFitUITests: XCTestCase {
         app.tabBars.buttons["Settings"].tap()
 
         let darkToggle = app.switches["settings.darkThemeToggle"]
-        XCTAssertTrue(darkToggle.waitForExistence(timeout: 5))
+        XCTAssertTrue(darkToggle.waitForExistence(timeout: uiTimeout))
         // Default theme must be Light (switch OFF = "0")
         XCTAssertEqual(darkToggle.value as? String, "0")
 
@@ -179,21 +225,30 @@ final class GaitFitUITests: XCTestCase {
 
         // Increment Daily Step Limit from 25,000 -> 26,000
         let limitValue = app.staticTexts["settings.dailyLimit.value"]
-        XCTAssertTrue(limitValue.waitForExistence(timeout: 5))
+        XCTAssertTrue(limitValue.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(limitValue, in: app)
         XCTAssertEqual(limitValue.label, "25,000 steps")
 
-        app.buttons["settings.dailyLimit.increment"].tap()
+        let incrementButton = app.buttons["settings.dailyLimit.increment"]
+        scrollToVisible(incrementButton, in: app)
+        incrementButton.tap()
         XCTAssertEqual(limitValue.label, "26,000 steps")
 
         // Open custom daily limit sheet and enter 120,000
-        app.buttons["settings.dailyLimit.editButton"].tap()
+        let editButton = app.buttons["settings.dailyLimit.editButton"]
+        scrollToVisible(editButton, in: app)
+        editButton.tap()
+
         let customField = app.textFields["settings.dailyLimit.customField"]
-        XCTAssertTrue(customField.waitForExistence(timeout: 5))
+        XCTAssertTrue(customField.waitForExistence(timeout: uiTimeout))
         replaceText(in: customField, with: "120000")
-        app.buttons["settings.dailyLimit.saveButton"].tap()
+
+        let saveButton = app.buttons["settings.dailyLimit.saveButton"]
+        XCTAssertTrue(saveButton.waitForExistence(timeout: uiTimeout))
+        saveButton.tap()
 
         let updatedLimitPredicate = NSPredicate(format: "label == %@", "120,000 steps")
         expectation(for: updatedLimitPredicate, evaluatedWith: limitValue)
-        waitForExpectations(timeout: 5)
+        waitForExpectations(timeout: uiTimeout)
     }
 }

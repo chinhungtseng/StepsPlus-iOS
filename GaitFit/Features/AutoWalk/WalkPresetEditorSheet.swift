@@ -212,36 +212,31 @@ struct WalkPresetEditorSheet: View {
                                 .foregroundStyle(AppTheme.destructive)
                                 .accessibilityIdentifier("autowalk.presetEditor.error")
                         }
+
+                        Button {
+                            submit()
+                        } label: {
+                            Text(editingPreset == nil ? "Add Preset" : "Save Changes")
+                                .font(.system(size: 16, weight: .bold, design: .rounded))
+                                .foregroundStyle(canSubmit ? Color.white : AppTheme.mutedInk)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 15)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                        .fill(
+                                            canSubmit
+                                                ? AnyShapeStyle(AppTheme.accentGradient)
+                                                : AnyShapeStyle(AppTheme.subtleFill)
+                                        )
+                                )
+                        }
+                        .buttonStyle(ScalePressButtonStyle())
+                        .disabled(!canSubmit)
+                        .accessibilityIdentifier("autowalk.presetEditor.saveButton")
                     }
-                    .padding(20)
+                    .padding(18)
                 }
                 .scrollDismissesKeyboard(.interactively)
-            }
-            .safeAreaInset(edge: .bottom) {
-                Button {
-                    submit()
-                } label: {
-                    Text(editingPreset == nil ? "Add Preset" : "Save Changes")
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                        .foregroundStyle(canSubmit ? Color.white : AppTheme.mutedInk)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 15)
-                        .background(
-                            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                .fill(
-                                    canSubmit
-                                        ? AnyShapeStyle(AppTheme.accentGradient)
-                                        : AnyShapeStyle(AppTheme.subtleFill)
-                                )
-                        )
-                }
-                .buttonStyle(ScalePressButtonStyle())
-                .disabled(!canSubmit)
-                .accessibilityIdentifier("autowalk.presetEditor.saveButton")
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-                .padding(.bottom, 14)
-                .background(AppTheme.canvas.opacity(0.95))
             }
             .navigationTitle(editingPreset == nil ? "New Preset" : "Edit Preset")
             .navigationBarTitleDisplayMode(.inline)

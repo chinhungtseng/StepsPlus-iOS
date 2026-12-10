@@ -90,7 +90,7 @@ struct AutoWalkView: View {
                 }
                 return result
             }
-            .presentationDetents([.large, .fraction(0.75)])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
         .sheet(item: $presetBeingEdited) { preset in
@@ -109,7 +109,7 @@ struct AutoWalkView: View {
                 }
                 return result
             }
-            .presentationDetents([.large, .fraction(0.75)])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
         .toolbar {

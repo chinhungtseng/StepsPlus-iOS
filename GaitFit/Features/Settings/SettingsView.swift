@@ -221,7 +221,7 @@ struct SettingsView: View {
             CustomDailyLimitSheet(currentLimit: dailyStepLimit) { updatedLimit in
                 dailyStepLimit = updatedLimit
             }
-            .presentationDetents([.height(330)])
+            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
         .sensoryFeedback(.selection, trigger: dailyStepLimit)
@@ -369,93 +369,104 @@ private struct CustomDailyLimitSheet: View {
             ZStack {
                 AppTheme.canvas.ignoresSafeArea()
 
-                VStack(alignment: .leading, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("CUSTOM DAILY MAXIMUM")
-                            .font(.system(size: 11, weight: .bold))
-                            .tracking(1.2)
-                            .foregroundStyle(AppTheme.mutedInk)
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("CUSTOM DAILY MAXIMUM")
+                                .font(.system(size: 11, weight: .bold))
+                                .tracking(1.2)
+                                .foregroundStyle(AppTheme.mutedInk)
 
-                        HStack(spacing: 8) {
-                            TextField("25000", text: $inputText)
-                                .keyboardType(.numberPad)
-                                .focused($isFieldFocused)
-                                .font(.system(size: 28, weight: .bold, design: .rounded))
-                                .monospacedDigit()
-                                .foregroundStyle(AppTheme.ink)
-                                .accessibilityIdentifier("settings.dailyLimit.customField")
+                            HStack(spacing: 8) {
+                                TextField("25000", text: $inputText)
+                                    .keyboardType(.numberPad)
+                                    .focused($isFieldFocused)
+                                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(AppTheme.ink)
+                                    .accessibilityIdentifier("settings.dailyLimit.customField")
 
-                            Text("steps")
-                                .font(.system(size: 15, weight: .medium))
+                                Text("steps")
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundStyle(AppTheme.mutedInk)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(AppTheme.surface)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(AppTheme.border, lineWidth: 1)
+                            )
+
+                            Text("Valid range: 1,000 – 500,000 steps (values outside are clamped).")
+                                .font(.system(size: 12))
                                 .foregroundStyle(AppTheme.mutedInk)
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(AppTheme.surface)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(AppTheme.border, lineWidth: 1)
-                        )
 
-                        Text("Valid range: 1,000 – 500,000 steps (values outside are clamped).")
-                            .font(.system(size: 12))
-                            .foregroundStyle(AppTheme.mutedInk)
-                    }
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(quickOptions, id: \.self) { option in
-                                let isSelected = parsedLimit == option
-                                Button {
-                                    inputText = String(option)
-                                } label: {
-                                    Text("\(option / 1_000)k")
-                                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                        .monospacedDigit()
-                                        .foregroundStyle(isSelected ? AppTheme.ctaForeground : AppTheme.ink)
-                                        .padding(.horizontal, 13)
-                                        .padding(.vertical, 7)
-                                        .background(
-                                            Capsule()
-                                                .fill(isSelected ? AppTheme.ctaBackground : AppTheme.surface)
-                                        )
-                                        .overlay(
-                                            Capsule()
-                                                .strokeBorder(isSelected ? Color.clear : AppTheme.border, lineWidth: 1)
-                                        )
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(quickOptions, id: \.self) { option in
+                                    let isSelected = parsedLimit == option
+                                    Button {
+                                        inputText = String(option)
+                                    } label: {
+                                        Text("\(option / 1_000)k")
+                                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                            .monospacedDigit()
+                                            .foregroundStyle(isSelected ? AppTheme.ctaForeground : AppTheme.ink)
+                                            .padding(.horizontal, 13)
+                                            .padding(.vertical, 7)
+                                            .background(
+                                                Capsule()
+                                                    .fill(isSelected ? AppTheme.ctaBackground : AppTheme.surface)
+                                            )
+                                            .overlay(
+                                                Capsule()
+                                                    .strokeBorder(
+                                                        isSelected ? Color.clear : AppTheme.border,
+                                                        lineWidth: 1
+                                                    )
+                                            )
+                                    }
+                                    .buttonStyle(ScalePressButtonStyle())
                                 }
-                                .buttonStyle(ScalePressButtonStyle())
                             }
                         }
                     }
-
-                    Button {
-                        guard let value = parsedLimit else { return }
-                        onSave(value)
-                        dismiss()
-                    } label: {
-                        Text("Save Daily Limit")
-                            .font(.system(size: 16, weight: .bold, design: .rounded))
-                            .foregroundStyle(parsedLimit != nil ? Color.white : AppTheme.mutedInk)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(
-                                        parsedLimit != nil
-                                            ? AnyShapeStyle(AppTheme.accentGradient)
-                                            : AnyShapeStyle(AppTheme.subtleFill)
-                                    )
-                            )
-                    }
-                    .buttonStyle(ScalePressButtonStyle())
-                    .disabled(parsedLimit == nil)
-                    .accessibilityIdentifier("settings.dailyLimit.saveButton")
+                    .padding(20)
                 }
-                .padding(20)
+                .scrollDismissesKeyboard(.interactively)
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    guard let value = parsedLimit else { return }
+                    onSave(value)
+                    dismiss()
+                } label: {
+                    Text("Save Daily Limit")
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundStyle(parsedLimit != nil ? Color.white : AppTheme.mutedInk)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(
+                                    parsedLimit != nil
+                                        ? AnyShapeStyle(AppTheme.accentGradient)
+                                        : AnyShapeStyle(AppTheme.subtleFill)
+                                )
+                        )
+                }
+                .buttonStyle(ScalePressButtonStyle())
+                .disabled(parsedLimit == nil)
+                .accessibilityIdentifier("settings.dailyLimit.saveButton")
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+                .padding(.bottom, 14)
+                .background(AppTheme.canvas.opacity(0.95))
             }
             .navigationTitle("Daily Step Limit")
             .navigationBarTitleDisplayMode(.inline)
