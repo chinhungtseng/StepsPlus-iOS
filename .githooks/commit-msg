@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+COMMIT_MSG_FILE="$1"
+FIRST_LINE="$(head -n 1 "$COMMIT_MSG_FILE")"
+
+# Allow standard Git-generated merge, revert, fixup, and squash commits
+if [[ "$FIRST_LINE" =~ ^(Merge\ |Revert\ \"|fixup!\ |squash!\ ) ]]; then
+    exit 0
+fi
+
+# Enforce Conventional Commits: <type>(<optional-scope>)<!>: <description>
+PATTERN='^(feat|fix|refactor|test|docs|chore|ci|perf|style|build|revert)(\([a-zA-Z0-9._/-]+\))?!?: .{3,}$'
+
+if [[ ! "$FIRST_LINE" =~ $PATTERN ]]; then
+    echo "ERROR: Commit message does not follow Conventional Commits format."
+    echo "  Got:      $FIRST_LINE"
+    echo "  Expected: <type>[optional scope]: <short description>"
+    echo "  Types:    feat, fix, refactor, test, docs, chore, ci, perf, style, build, revert"
+    echo "  Example:  feat(autowalk): add configurable Live Activity sync interval"
+    exit 1
+fi

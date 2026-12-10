@@ -1,0 +1,46 @@
+import SwiftUI
+import UserNotifications
+
+@main
+struct GaitFitApp: App {
+    @AppStorage(AppSettingsKey.isDarkMode) private var isDarkMode = false
+
+    init() {
+        UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
+
+        #if DEBUG
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("--uitesting") {
+                Self.configureUITestingEnvironment(arguments: arguments)
+            }
+        #endif
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootTabView()
+                .preferredColorScheme(isDarkMode ? .dark : .light)
+        }
+    }
+
+    #if DEBUG
+        private static func configureUITestingEnvironment(arguments: [String]) {
+            let defaults = UserDefaults.standard
+            defaults.removeObject(forKey: AppSettingsKey.isDarkMode)
+            defaults.removeObject(forKey: AppSettingsKey.enableDailyLimit)
+            defaults.removeObject(forKey: AppSettingsKey.dailyStepLimit)
+            defaults.removeObject(forKey: AppSettingsKey.enableThresholdAlert)
+            defaults.removeObject(forKey: AppSettingsKey.thresholdPercentage)
+            defaults.removeObject(forKey: AppSettingsKey.humanizeData)
+            defaults.removeObject(forKey: AppSettingsKey.enableLiveActivity)
+            defaults.removeObject(forKey: AppSettingsKey.liveActivityInterval)
+            AutoWalkManager.clearSavedCheckpoint(in: defaults)
+
+            let initialSteps: [Double] = arguments.contains("--uitesting-seed-steps") ? [1_500] : []
+            StepManager.shared.configureForTesting(
+                store: InMemoryHealthStepStore(initialEntries: initialSteps)
+            )
+            AutoWalkManager.shared.configureForUITesting()
+        }
+    #endif
+}

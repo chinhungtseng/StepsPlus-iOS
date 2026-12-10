@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+BRANCH="$(git symbolic-ref --short HEAD 2>/dev/null || true)"
+
+# Prevent accidental direct commits onto main
+if [[ "$BRANCH" == "main" && "${ALLOW_MAIN_COMMIT:-0}" != "1" ]]; then
+    echo "ERROR: Direct commits to 'main' are blocked by GaitFit's development workflow."
+    echo "       Create a feature/fix branch off 'dev' (or 'hotfix/*' off 'main') and open a PR:"
+    echo "         git checkout dev && git checkout -b feat/<your-feature>"
+    exit 1
+fi
+
+# Fast presubmit gate on every commit (strict Swift lint + security/plist audit)
+exec "$ROOT_DIR/scripts/presubmit.sh" --fast

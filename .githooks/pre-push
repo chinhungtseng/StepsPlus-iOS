@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+PUSHED_MAIN=false
+PUSHED_PROTECTED=false
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    if [[ "$remote_ref" == "refs/heads/main" ]]; then
+        PUSHED_MAIN=true
+    fi
+    if [[ "$remote_ref" == "refs/heads/dev" || "$remote_ref" == refs/heads/release/* || "$remote_ref" == refs/heads/hotfix/* ]]; then
+        PUSHED_PROTECTED=true
+    fi
+done
+
+if [[ "$PUSHED_MAIN" == "true" && "${ALLOW_MAIN_PUSH:-0}" != "1" ]]; then
+    echo "ERROR: Direct push to 'main' is blocked locally."
+    echo "       Open a Pull Request into 'main' so GitHub Actions CI verifies all tests before merging."
+    exit 1
+fi
+
+if [[ "$PUSHED_PROTECTED" == "true" ]]; then
+    if [[ "${SKIP_LOCAL_TESTS:-0}" == "1" ]]; then
+        echo "WARNING: SKIP_LOCAL_TESTS=1 set; running fast lint/security check only."
+        exec "$ROOT_DIR/scripts/presubmit.sh" --fast
+    fi
+    echo "==> Pushing protected branch; running presubmit lint, security audit, and unit tests..."
+    exec "$ROOT_DIR/scripts/presubmit.sh"
+fi
