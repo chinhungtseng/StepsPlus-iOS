@@ -27,8 +27,8 @@ struct RootTabView: View {
                 .tabItem { Label("Stats", systemImage: "chart.bar.fill") }
                 .tag(2)
 
-            ConfigsView()
-                .tabItem { Label("Configs", systemImage: "slider.horizontal.3") }
+            SettingsView()
+                .tabItem { Label("Settings", systemImage: "gearshape.fill") }
                 .tag(3)
         }
         .tint(AppTheme.accent)

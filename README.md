@@ -17,27 +17,27 @@ Instantly add or safely deduct app-logged steps with live daily ceiling tracking
 </p>
 
 ### Auto Walk & Presets
-Simulate gradual background movement over time with a precision 48-tick chronograph dial, wall-clock drift-free timing, session state restoration, and built-in presets (**Stroll**, **Brisk**, **Jog**, and **Pikmin** at 110 spm).
+Simulate gradual background movement over time with a precision 48-tick chronograph dial, wall-clock drift-free timing, session state restoration, inline **Humanize Pace** toggle, and customizable presets (seeded with **Stroll**, **Brisk**, **Jog**, and **Pikmin** — add, edit, or delete your own).
 
 <p align="center">
   <img src="images/auto-walk-light.png" width="250" alt="Auto Walk - Light Theme">
   <img src="images/auto-walk-dark.png" width="250" alt="Auto Walk - Dark Theme">
 </p>
 
-### Daily Statistics & Configs
-View Apple Health's deduplicated daily total alongside per-source breakdowns with pull-to-refresh. Configure Light/Dark appearance, daily step limits, approach warnings, pace humanization, and Live Activity refresh intervals.
+### Daily Statistics & Settings
+View Apple Health's deduplicated daily total alongside per-source breakdowns with pull-to-refresh. Configure Light/Dark appearance, custom daily step limits (1,000–500,000), approach warnings, and Live Activity refresh intervals.
 
 <p align="center">
   <img src="images/stats-light.png" width="250" alt="Daily Statistics">
-  <img src="images/configs-light.png" width="250" alt="Configs - Light Theme">
-  <img src="images/configs-dark.png" width="250" alt="Configs - Dark Theme">
+  <img src="images/configs-light.png" width="250" alt="Settings - Light Theme">
+  <img src="images/configs-dark.png" width="250" alt="Settings - Dark Theme">
 </p>
 
 ---
 
 ## Core Features
 
-* **Adaptive Light & Dark Design:** Pure white minimalist Light Theme by default with a one-tap switch (in both the header and **Configs > Appearance**) to a high-contrast obsidian glass Dark Theme, paired with bespoke Light, Dark, and Tinted app icons.
+* **Adaptive Light & Dark Design:** Pure white minimalist Light Theme by default with a one-tap switch (in both the header and **Settings > Appearance**) to a high-contrast obsidian glass Dark Theme, paired with bespoke Light, Dark, and Tinted app icons.
 * **Drift-Free Background Execution:** Wall-clock monotonic timer (`AutoWalkManager`) paired with a cached, standards-compliant 1-second silent PCM WAV audio engine (with `AVAudioSession` interruption recovery) keeps Auto Walk accurate even while the screen is locked.
 * **Live Activities & Dynamic Island:** Adaptive Light/Dark Lock Screen and Dynamic Island widget (`GaitFitLiveActivity`) with OS-driven native countdown timers (`Text(timerInterval:countsDown:)`), circular completion gauges, and user-configurable step sync intervals (1–60s) with `NSSupportsLiveActivitiesFrequentUpdates` enabled.
 * **Humanized Pace:** Optional ±15% randomized variance per 10-second batch to mimic natural movement while reconciling to the exact target total. Can be toggled live mid-walk.
@@ -56,8 +56,8 @@ View Apple Health's deduplicated daily total alongside per-source breakdowns wit
 ├── GaitFit.xcodeproj/            # Xcode project (GaitFit, GaitFitWidget, GaitFitTests, GaitFitUITests)
 ├── GaitFit/
 │   ├── App/                      # GaitFitApp, NotificationDelegate
-│   ├── Core/                     # HealthStepStore, StepManager, StepInputValidator, AppSettings, BackgroundAudioManager
-│   ├── Features/                 # Quick, AutoWalk, Stats, Configs, Root
+│   ├── Core/                     # HealthStepStore, StepManager, StepInputValidator, AppSettings, WalkPresetStore, BackgroundAudioManager
+│   ├── Features/                 # Quick, AutoWalk, Stats, Settings, Root
 │   ├── Intents/                  # GaitFitIntents (App Intents & Shortcuts)
 │   ├── Shared/                   # WalkAttributes (shared with GaitFitWidget)
 │   ├── Theme/                    # AppTheme & Swiss Minimalist components

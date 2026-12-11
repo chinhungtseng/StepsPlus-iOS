@@ -9,10 +9,12 @@ nonisolated enum AppSettingsKey {
     static let humanizeData = "humanizeData"
     static let enableLiveActivity = "enableLiveActivity"
     static let liveActivityInterval = "liveActivityInterval"
+    static let walkPresets = "walkPresets"
 }
 
 nonisolated enum AppSettingsBounds {
-    static let dailyStepLimitRange = 5_000...100_000
+    static let dailyStepLimitRange = 1_000...500_000
+    static let dailyStepLimitSliderRange = 5_000...100_000
     static let defaultDailyStepLimit = 25_000
 
     static let thresholdPercentageRange = 50...95
@@ -20,6 +22,24 @@ nonisolated enum AppSettingsBounds {
 
     static let liveActivityIntervalRange = 1...60
     static let defaultLiveActivityInterval = 15
+
+    static func clampDailyStepLimit(_ raw: Int) -> Int {
+        min(dailyStepLimitRange.upperBound, max(dailyStepLimitRange.lowerBound, raw))
+    }
+
+    /// Parses a user-entered custom daily maximum (accepting grouping separators) and clamps to safe bounds.
+    static func parseCustomDailyStepLimit(_ rawText: String) -> Int? {
+        let cleaned =
+            rawText
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: "")
+            .replacingOccurrences(of: "_", with: "")
+            .replacingOccurrences(of: " ", with: "")
+        guard !cleaned.isEmpty, cleaned.allSatisfy(\.isNumber), let parsed = Int(cleaned), parsed > 0 else {
+            return nil
+        }
+        return clampDailyStepLimit(parsed)
+    }
 }
 
 nonisolated struct AppSettingsReader: Sendable {
@@ -53,10 +73,7 @@ nonisolated struct AppSettingsReader: Sendable {
         return AppSettingsReader(
             isDarkMode: isDarkMode,
             enableDailyLimit: enableDailyLimit,
-            dailyStepLimit: min(
-                AppSettingsBounds.dailyStepLimitRange.upperBound,
-                max(AppSettingsBounds.dailyStepLimitRange.lowerBound, rawDailyLimit)
-            ),
+            dailyStepLimit: AppSettingsBounds.clampDailyStepLimit(rawDailyLimit),
             enableThresholdAlert: enableThresholdAlert,
             thresholdPercentage: min(
                 AppSettingsBounds.thresholdPercentageRange.upperBound,

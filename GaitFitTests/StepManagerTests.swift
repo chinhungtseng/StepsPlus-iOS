@@ -147,9 +147,23 @@ final class StepManagerTests: XCTestCase {
         defaults.set(999, forKey: AppSettingsKey.thresholdPercentage)
         defaults.set(0, forKey: AppSettingsKey.liveActivityInterval)
 
-        let settings = AppSettingsReader.load(from: defaults)
-        XCTAssertEqual(settings.dailyStepLimit, 5_000)
-        XCTAssertEqual(settings.thresholdPercentage, 95)
-        XCTAssertEqual(settings.liveActivityInterval, 1)
+        let lowSettings = AppSettingsReader.load(from: defaults)
+        XCTAssertEqual(lowSettings.dailyStepLimit, 1_000)
+        XCTAssertEqual(lowSettings.thresholdPercentage, 95)
+        XCTAssertEqual(lowSettings.liveActivityInterval, 1)
+
+        defaults.set(999_999, forKey: AppSettingsKey.dailyStepLimit)
+        let highSettings = AppSettingsReader.load(from: defaults)
+        XCTAssertEqual(highSettings.dailyStepLimit, 500_000)
+    }
+
+    func testParseCustomDailyStepLimitHandlesFormattingAndClamping() {
+        XCTAssertEqual(AppSettingsBounds.parseCustomDailyStepLimit("12,500"), 12_500)
+        XCTAssertEqual(AppSettingsBounds.parseCustomDailyStepLimit("250 000"), 250_000)
+        XCTAssertEqual(AppSettingsBounds.parseCustomDailyStepLimit("500"), 1_000)
+        XCTAssertEqual(AppSettingsBounds.parseCustomDailyStepLimit("900000"), 500_000)
+        XCTAssertNil(AppSettingsBounds.parseCustomDailyStepLimit(""))
+        XCTAssertNil(AppSettingsBounds.parseCustomDailyStepLimit("-100"))
+        XCTAssertNil(AppSettingsBounds.parseCustomDailyStepLimit("abc"))
     }
 }

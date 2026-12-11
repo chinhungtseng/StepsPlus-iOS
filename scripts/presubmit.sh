@@ -123,6 +123,16 @@ run_xcode_suite() {
     local label="$2"
     local bundle_path="$3"
 
+    local effective_bundle="$bundle_path"
+    local cleanup_bundle=false
+    if [[ -z "$effective_bundle" ]]; then
+        effective_bundle="${TMPDIR:-/tmp}/gaitfit-${target}.xcresult"
+        cleanup_bundle=true
+    fi
+
+    rm -rf "$effective_bundle"
+    mkdir -p "$(dirname "$effective_bundle")"
+
     local cmd=(
         xcodebuild test
         -project GaitFit.xcodeproj
@@ -130,17 +140,24 @@ run_xcode_suite() {
         -destination "$DESTINATION"
         -derivedDataPath "$DERIVED_DATA"
         -only-testing:"$target"
+        -resultBundlePath "$effective_bundle"
         -quiet
     )
 
-    if [[ -n "$bundle_path" ]]; then
-        rm -rf "$bundle_path"
-        mkdir -p "$(dirname "$bundle_path")"
-        cmd+=(-resultBundlePath "$bundle_path")
+    echo "==> Running $label ($target) on '$DESTINATION'..."
+    local status=0
+    "${cmd[@]}" || status=$?
+
+    if [[ "$status" -ne 0 && -d "$effective_bundle" ]]; then
+        echo "==> Failure summary from $effective_bundle:"
+        xcrun xcresulttool get test-results summary --path "$effective_bundle" || true
     fi
 
-    echo "==> Running $label ($target) on '$DESTINATION'..."
-    "${cmd[@]}"
+    if [[ "$cleanup_bundle" == "true" ]]; then
+        rm -rf "$effective_bundle"
+    fi
+
+    return "$status"
 }
 
 if [[ "$RUN_UNIT_TESTS" == "true" ]]; then
