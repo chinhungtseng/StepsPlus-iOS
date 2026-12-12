@@ -138,6 +138,28 @@ final class GaitFitUITests: XCTestCase {
         let gonePredicate = NSPredicate(format: "exists == false")
         expectation(for: gonePredicate, evaluatedWith: customPreset)
         waitForExpectations(timeout: uiTimeout)
+
+        // Adjust Custom Amount maximum cap directly from Quick tab (50,000 -> 100,000) and verify in Settings
+        let capEditButton = app.buttons["quick.customCap.editButton"]
+        XCTAssertTrue(capEditButton.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(capEditButton, in: app)
+        capEditButton.tap()
+
+        let capField = app.textFields["quick.customCap.customField"]
+        XCTAssertTrue(capField.waitForExistence(timeout: uiTimeout))
+        replaceText(in: capField, with: "100000")
+        dismissKeyboardIfPresent(in: app)
+
+        let capSave = app.buttons["quick.customCap.saveButton"]
+        XCTAssertTrue(capSave.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(capSave, in: app)
+        capSave.tap()
+
+        app.tabBars.buttons["Settings"].tap()
+        let singleLimitValue = app.staticTexts["settings.singleLimit.value"]
+        XCTAssertTrue(singleLimitValue.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(singleLimitValue, in: app)
+        XCTAssertEqual(singleLimitValue.label, "100,000 steps")
     }
 
     @MainActor

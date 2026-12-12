@@ -294,3 +294,163 @@ struct CleanStepperRow: View {
         }
     }
 }
+
+struct CustomStepCapSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let navigationTitle: String
+    let headerLabel: String
+    let currentLimit: Int
+    let allowedRange: ClosedRange<Int>
+    let quickOptions: [Int]
+    let saveButtonTitle: String
+    let identifierPrefix: String
+    let onSave: (Int) -> Void
+
+    @State private var inputText: String
+    @FocusState private var isFieldFocused: Bool
+
+    init(
+        navigationTitle: String,
+        headerLabel: String,
+        currentLimit: Int,
+        allowedRange: ClosedRange<Int>,
+        quickOptions: [Int] = [10_000, 25_000, 50_000, 100_000, 250_000],
+        saveButtonTitle: String,
+        identifierPrefix: String,
+        onSave: @escaping (Int) -> Void
+    ) {
+        self.navigationTitle = navigationTitle
+        self.headerLabel = headerLabel
+        self.currentLimit = currentLimit
+        self.allowedRange = allowedRange
+        self.quickOptions = quickOptions
+        self.saveButtonTitle = saveButtonTitle
+        self.identifierPrefix = identifierPrefix
+        self.onSave = onSave
+        _inputText = State(initialValue: String(currentLimit))
+    }
+
+    private var parsedLimit: Int? {
+        AppSettingsBounds.parseCustomLimit(inputText, range: allowedRange)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AppTheme.canvas.ignoresSafeArea()
+
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(headerLabel.uppercased())
+                                .font(.system(size: 11, weight: .bold))
+                                .tracking(1.2)
+                                .foregroundStyle(AppTheme.mutedInk)
+
+                            HStack(spacing: 8) {
+                                TextField(String(currentLimit), text: $inputText)
+                                    .keyboardType(.numberPad)
+                                    .focused($isFieldFocused)
+                                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(AppTheme.ink)
+                                    .accessibilityIdentifier("\(identifierPrefix).customField")
+
+                                Text("steps")
+                                    .font(.system(size: 15, weight: .medium))
+                                    .foregroundStyle(AppTheme.mutedInk)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .background(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .fill(AppTheme.surface)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(AppTheme.border, lineWidth: 1)
+                            )
+
+                            Text(
+                                "Valid range: \(allowedRange.lowerBound.formatted(.number)) – \(allowedRange.upperBound.formatted(.number)) steps (values outside are clamped)."
+                            )
+                            .font(.system(size: 12))
+                            .foregroundStyle(AppTheme.mutedInk)
+                        }
+
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(quickOptions, id: \.self) { option in
+                                    let isSelected = parsedLimit == option
+                                    Button {
+                                        inputText = String(option)
+                                    } label: {
+                                        Text("\(option / 1_000)k")
+                                            .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                            .monospacedDigit()
+                                            .foregroundStyle(isSelected ? AppTheme.ctaForeground : AppTheme.ink)
+                                            .padding(.horizontal, 13)
+                                            .padding(.vertical, 7)
+                                            .background(
+                                                Capsule()
+                                                    .fill(isSelected ? AppTheme.ctaBackground : AppTheme.surface)
+                                            )
+                                            .overlay(
+                                                Capsule()
+                                                    .strokeBorder(
+                                                        isSelected ? Color.clear : AppTheme.border,
+                                                        lineWidth: 1
+                                                    )
+                                            )
+                                    }
+                                    .buttonStyle(ScalePressButtonStyle())
+                                }
+                            }
+                        }
+
+                        Button {
+                            guard let value = parsedLimit else { return }
+                            onSave(value)
+                            dismiss()
+                        } label: {
+                            Text(saveButtonTitle)
+                                .font(.system(size: 16, weight: .bold, design: .rounded))
+                                .foregroundStyle(parsedLimit != nil ? Color.white : AppTheme.mutedInk)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                        .fill(
+                                            parsedLimit != nil
+                                                ? AnyShapeStyle(AppTheme.accentGradient)
+                                                : AnyShapeStyle(AppTheme.subtleFill)
+                                        )
+                                )
+                        }
+                        .buttonStyle(ScalePressButtonStyle())
+                        .disabled(parsedLimit == nil)
+                        .accessibilityIdentifier("\(identifierPrefix).saveButton")
+                    }
+                    .padding(20)
+                }
+                .scrollDismissesKeyboard(.interactively)
+            }
+            .navigationTitle(navigationTitle)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { isFieldFocused = false }
+                        .fontWeight(.semibold)
+                }
+            }
+            .onAppear {
+                isFieldFocused = true
+            }
+        }
+    }
+}

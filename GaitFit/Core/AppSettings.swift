@@ -4,6 +4,7 @@ nonisolated enum AppSettingsKey {
     static let isDarkMode = "isDarkMode"
     static let enableDailyLimit = "enableDailyLimit"
     static let dailyStepLimit = "dailyStepLimit"
+    static let maxSingleInjection = "maxSingleInjection"
     static let enableThresholdAlert = "enableThresholdAlert"
     static let thresholdPercentage = "thresholdPercentage"
     static let humanizeData = "humanizeData"
@@ -18,6 +19,10 @@ nonisolated enum AppSettingsBounds {
     static let dailyStepLimitSliderRange = 5_000...100_000
     static let defaultDailyStepLimit = 25_000
 
+    static let maxSingleInjectionRange = 1_000...500_000
+    static let maxSingleInjectionSliderRange = 5_000...100_000
+    static let defaultMaxSingleInjection = 50_000
+
     static let thresholdPercentageRange = 50...95
     static let defaultThresholdPercentage = 80
 
@@ -25,11 +30,24 @@ nonisolated enum AppSettingsBounds {
     static let defaultLiveActivityInterval = 15
 
     static func clampDailyStepLimit(_ raw: Int) -> Int {
-        min(dailyStepLimitRange.upperBound, max(dailyStepLimitRange.lowerBound, raw))
+        clamp(raw, to: dailyStepLimitRange)
+    }
+
+    static func clampMaxSingleInjection(_ raw: Int) -> Int {
+        clamp(raw, to: maxSingleInjectionRange)
     }
 
     /// Parses a user-entered custom daily maximum (accepting grouping separators) and clamps to safe bounds.
     static func parseCustomDailyStepLimit(_ rawText: String) -> Int? {
+        parseCustomLimit(rawText, range: dailyStepLimitRange)
+    }
+
+    /// Parses a user-entered custom single-injection cap and clamps to safe bounds.
+    static func parseCustomMaxSingleInjection(_ rawText: String) -> Int? {
+        parseCustomLimit(rawText, range: maxSingleInjectionRange)
+    }
+
+    static func parseCustomLimit(_ rawText: String, range: ClosedRange<Int>) -> Int? {
         let cleaned =
             rawText
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -39,7 +57,11 @@ nonisolated enum AppSettingsBounds {
         guard !cleaned.isEmpty, cleaned.allSatisfy(\.isNumber), let parsed = Int(cleaned), parsed > 0 else {
             return nil
         }
-        return clampDailyStepLimit(parsed)
+        return clamp(parsed, to: range)
+    }
+
+    private static func clamp(_ value: Int, to range: ClosedRange<Int>) -> Int {
+        min(range.upperBound, max(range.lowerBound, value))
     }
 }
 
@@ -47,6 +69,7 @@ nonisolated struct AppSettingsReader: Sendable {
     let isDarkMode: Bool
     let enableDailyLimit: Bool
     let dailyStepLimit: Int
+    let maxSingleInjection: Int
     let enableThresholdAlert: Bool
     let thresholdPercentage: Int
     let humanizeData: Bool
@@ -59,6 +82,9 @@ nonisolated struct AppSettingsReader: Sendable {
         let rawDailyLimit =
             (defaults.object(forKey: AppSettingsKey.dailyStepLimit) as? Int)
             ?? AppSettingsBounds.defaultDailyStepLimit
+        let rawMaxSingle =
+            (defaults.object(forKey: AppSettingsKey.maxSingleInjection) as? Int)
+            ?? AppSettingsBounds.defaultMaxSingleInjection
         let enableThresholdAlert =
             (defaults.object(forKey: AppSettingsKey.enableThresholdAlert) as? Bool) ?? false
         let rawThreshold =
@@ -75,6 +101,7 @@ nonisolated struct AppSettingsReader: Sendable {
             isDarkMode: isDarkMode,
             enableDailyLimit: enableDailyLimit,
             dailyStepLimit: AppSettingsBounds.clampDailyStepLimit(rawDailyLimit),
+            maxSingleInjection: AppSettingsBounds.clampMaxSingleInjection(rawMaxSingle),
             enableThresholdAlert: enableThresholdAlert,
             thresholdPercentage: min(
                 AppSettingsBounds.thresholdPercentageRange.upperBound,

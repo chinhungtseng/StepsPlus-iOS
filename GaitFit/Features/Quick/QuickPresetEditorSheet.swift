@@ -4,6 +4,7 @@ struct QuickPresetEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let editingAmount: Int?
+    let maxAmount: Int
     let onSave: (_ text: String) -> Result<Int, QuickPresetValidationError>
 
     @State private var amountText: String
@@ -14,9 +15,11 @@ struct QuickPresetEditorSheet: View {
 
     init(
         editingAmount: Int? = nil,
+        maxAmount: Int = AppSettingsBounds.defaultMaxSingleInjection,
         onSave: @escaping (_ text: String) -> Result<Int, QuickPresetValidationError>
     ) {
         self.editingAmount = editingAmount
+        self.maxAmount = max(1, maxAmount)
         self.onSave = onSave
         _amountText = State(initialValue: editingAmount.map(String.init) ?? "")
     }
@@ -60,7 +63,7 @@ struct QuickPresetEditorSheet: View {
                             )
 
                             Text(
-                                "Valid range: 1 – \(QuickPresetStore.allowedRange.upperBound.formatted(.number)) steps."
+                                "Valid range: 1 – \(maxAmount.formatted(.number)) steps."
                             )
                             .font(.system(size: 12))
                             .foregroundStyle(AppTheme.mutedInk)

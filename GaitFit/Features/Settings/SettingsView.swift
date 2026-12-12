@@ -4,6 +4,8 @@ struct SettingsView: View {
     @AppStorage(AppSettingsKey.isDarkMode) private var isDarkMode = false
     @AppStorage(AppSettingsKey.enableDailyLimit) private var enableDailyLimit = true
     @AppStorage(AppSettingsKey.dailyStepLimit) private var dailyStepLimit = AppSettingsBounds.defaultDailyStepLimit
+    @AppStorage(AppSettingsKey.maxSingleInjection)
+    private var maxSingleInjection = AppSettingsBounds.defaultMaxSingleInjection
     @AppStorage(AppSettingsKey.enableThresholdAlert) private var enableThresholdAlert = false
     @AppStorage(AppSettingsKey.thresholdPercentage)
     private var thresholdPercentage = AppSettingsBounds.defaultThresholdPercentage
@@ -11,19 +13,13 @@ struct SettingsView: View {
     @AppStorage(AppSettingsKey.liveActivityInterval)
     private var liveActivityInterval = AppSettingsBounds.defaultLiveActivityInterval
 
-    @State private var showCustomLimitSheet = false
+    @State private var activeLimitSheet: LimitSheetKind?
 
-    private var dailyLimitSliderBinding: Binding<Double> {
-        Binding(
-            get: {
-                let sliderRange = AppSettingsBounds.dailyStepLimitSliderRange
-                return Double(min(sliderRange.upperBound, max(sliderRange.lowerBound, dailyStepLimit)))
-            },
-            set: { newValue in
-                let snapped = Int((newValue / 1_000.0).rounded()) * 1_000
-                dailyStepLimit = AppSettingsBounds.clampDailyStepLimit(snapped)
-            }
-        )
+    private enum LimitSheetKind: Identifiable {
+        case daily
+        case single
+
+        var id: Int { hashValue }
     }
 
     var body: some View {
@@ -98,7 +94,17 @@ struct SettingsView: View {
                             if enableDailyLimit {
                                 Divider().overlay(AppTheme.hairline)
 
-                                dailyStepLimitSection
+                                adjustableLimitSection(
+                                    title: "Daily Step Limit",
+                                    subtitle: "Tap Custom to enter any daily cap (1,000–500,000)",
+                                    value: $dailyStepLimit,
+                                    fullRange: AppSettingsBounds.dailyStepLimitRange,
+                                    sliderRange: AppSettingsBounds.dailyStepLimitSliderRange,
+                                    step: 1_000,
+                                    identifierPrefix: "settings.dailyLimit"
+                                ) {
+                                    activeLimitSheet = .daily
+                                }
 
                                 Divider().overlay(AppTheme.hairline)
 
@@ -133,6 +139,20 @@ struct SettingsView: View {
                                         identifierPrefix: "settings.threshold"
                                     )
                                 }
+                            }
+
+                            Divider().overlay(AppTheme.hairline)
+
+                            adjustableLimitSection(
+                                title: "Single Injection Limit",
+                                subtitle: "Maximum steps per Quick Inject or Shortcut (default 50,000)",
+                                value: $maxSingleInjection,
+                                fullRange: AppSettingsBounds.maxSingleInjectionRange,
+                                sliderRange: AppSettingsBounds.maxSingleInjectionSliderRange,
+                                step: 5_000,
+                                identifierPrefix: "settings.singleLimit"
+                            ) {
+                                activeLimitSheet = .single
                             }
                         }
                         .fancyCard(cornerRadius: 20, padding: 16)
@@ -217,40 +237,78 @@ struct SettingsView: View {
                 .padding(.bottom, 40)
             }
         }
-        .sheet(isPresented: $showCustomLimitSheet) {
-            CustomDailyLimitSheet(currentLimit: dailyStepLimit) { updatedLimit in
-                dailyStepLimit = updatedLimit
+        .sheet(item: $activeLimitSheet) { kind in
+            switch kind {
+            case .daily:
+                CustomStepCapSheet(
+                    navigationTitle: "Daily Step Limit",
+                    headerLabel: "Custom Daily Maximum",
+                    currentLimit: dailyStepLimit,
+                    allowedRange: AppSettingsBounds.dailyStepLimitRange,
+                    saveButtonTitle: "Save Daily Limit",
+                    identifierPrefix: "settings.dailyLimit"
+                ) { updatedLimit in
+                    dailyStepLimit = updatedLimit
+                }
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+            case .single:
+                CustomStepCapSheet(
+                    navigationTitle: "Single Injection Limit",
+                    headerLabel: "Custom Single-Injection Cap",
+                    currentLimit: maxSingleInjection,
+                    allowedRange: AppSettingsBounds.maxSingleInjectionRange,
+                    saveButtonTitle: "Save Injection Limit",
+                    identifierPrefix: "settings.singleLimit"
+                ) { updatedLimit in
+                    maxSingleInjection = updatedLimit
+                }
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
             }
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
         }
         .sensoryFeedback(.selection, trigger: dailyStepLimit)
+        .sensoryFeedback(.selection, trigger: maxSingleInjection)
         .sensoryFeedback(.selection, trigger: thresholdPercentage)
         .sensoryFeedback(.selection, trigger: liveActivityInterval)
     }
 
-    private var dailyStepLimitSection: some View {
-        let fullRange = AppSettingsBounds.dailyStepLimitRange
-        let sliderRange = AppSettingsBounds.dailyStepLimitSliderRange
+    private func adjustableLimitSection(
+        title: String,
+        subtitle: String,
+        value: Binding<Int>,
+        fullRange: ClosedRange<Int>,
+        sliderRange: ClosedRange<Int>,
+        step: Int,
+        identifierPrefix: String,
+        onEditTap: @escaping () -> Void
+    ) -> some View {
+        let sliderBinding = Binding<Double>(
+            get: {
+                Double(min(sliderRange.upperBound, max(sliderRange.lowerBound, value.wrappedValue)))
+            },
+            set: { newValue in
+                let snapped = Int((newValue / Double(step)).rounded()) * step
+                value.wrappedValue = min(fullRange.upperBound, max(fullRange.lowerBound, snapped))
+            }
+        )
 
         return VStack(spacing: 10) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Daily Step Limit")
+                    Text(title)
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(AppTheme.ink)
 
                     HStack(spacing: 8) {
-                        Text("\(dailyStepLimit.formatted(.number)) steps")
+                        Text("\(value.wrappedValue.formatted(.number)) steps")
                             .font(.system(size: 13, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                             .contentTransition(.numericText())
                             .foregroundStyle(AppTheme.accent)
-                            .accessibilityIdentifier("settings.dailyLimit.value")
+                            .accessibilityIdentifier("\(identifierPrefix).value")
 
-                        Button {
-                            showCustomLimitSheet = true
-                        } label: {
+                        Button(action: onEditTap) {
                             HStack(spacing: 4) {
                                 Image(systemName: "pencil")
                                     .font(.system(size: 10, weight: .bold))
@@ -266,8 +324,8 @@ struct SettingsView: View {
                             )
                         }
                         .buttonStyle(ScalePressButtonStyle())
-                        .accessibilityLabel("Edit custom daily step limit")
-                        .accessibilityIdentifier("settings.dailyLimit.editButton")
+                        .accessibilityLabel("Edit custom \(title)")
+                        .accessibilityIdentifier("\(identifierPrefix).editButton")
                     }
                 }
 
@@ -275,44 +333,44 @@ struct SettingsView: View {
 
                 HStack(spacing: 0) {
                     Button {
-                        dailyStepLimit = max(fullRange.lowerBound, dailyStepLimit - 1_000)
+                        value.wrappedValue = max(fullRange.lowerBound, value.wrappedValue - step)
                     } label: {
                         Image(systemName: "minus")
                             .font(.system(size: 13, weight: .semibold))
                             .frame(width: 44, height: 40)
                             .contentShape(Rectangle())
                             .foregroundStyle(
-                                dailyStepLimit > fullRange.lowerBound
+                                value.wrappedValue > fullRange.lowerBound
                                     ? AppTheme.ink
                                     : AppTheme.mutedInk.opacity(0.35)
                             )
                     }
                     .buttonStyle(.plain)
-                    .disabled(dailyStepLimit <= fullRange.lowerBound)
-                    .accessibilityLabel("Decrease Daily Step Limit")
-                    .accessibilityIdentifier("settings.dailyLimit.decrement")
+                    .disabled(value.wrappedValue <= fullRange.lowerBound)
+                    .accessibilityLabel("Decrease \(title)")
+                    .accessibilityIdentifier("\(identifierPrefix).decrement")
 
                     Rectangle()
                         .fill(AppTheme.hairline)
                         .frame(width: 1, height: 20)
 
                     Button {
-                        dailyStepLimit = min(fullRange.upperBound, dailyStepLimit + 1_000)
+                        value.wrappedValue = min(fullRange.upperBound, value.wrappedValue + step)
                     } label: {
                         Image(systemName: "plus")
                             .font(.system(size: 13, weight: .semibold))
                             .frame(width: 44, height: 40)
                             .contentShape(Rectangle())
                             .foregroundStyle(
-                                dailyStepLimit < fullRange.upperBound
+                                value.wrappedValue < fullRange.upperBound
                                     ? AppTheme.ink
                                     : AppTheme.mutedInk.opacity(0.35)
                             )
                     }
                     .buttonStyle(.plain)
-                    .disabled(dailyStepLimit >= fullRange.upperBound)
-                    .accessibilityLabel("Increase Daily Step Limit")
-                    .accessibilityIdentifier("settings.dailyLimit.increment")
+                    .disabled(value.wrappedValue >= fullRange.upperBound)
+                    .accessibilityLabel("Increase \(title)")
+                    .accessibilityIdentifier("\(identifierPrefix).increment")
                 }
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -325,158 +383,19 @@ struct SettingsView: View {
             }
 
             Slider(
-                value: dailyLimitSliderBinding,
+                value: sliderBinding,
                 in: Double(sliderRange.lowerBound)...Double(sliderRange.upperBound),
-                step: 1_000
+                step: Double(step)
             )
             .tint(AppTheme.accent)
-            .accessibilityLabel("Daily Step Limit")
-            .accessibilityValue("\(dailyStepLimit.formatted(.number)) steps")
+            .accessibilityLabel(title)
+            .accessibilityValue("\(value.wrappedValue.formatted(.number)) steps")
 
             HStack {
-                Text("Tap the value to enter any custom cap (1,000–500,000)")
+                Text(subtitle)
                     .font(.system(size: 11.5))
                     .foregroundStyle(AppTheme.mutedInk)
                 Spacer()
-            }
-        }
-    }
-}
-
-private struct CustomDailyLimitSheet: View {
-    @Environment(\.dismiss) private var dismiss
-
-    let currentLimit: Int
-    let onSave: (Int) -> Void
-
-    @State private var inputText: String
-    @FocusState private var isFieldFocused: Bool
-
-    private let quickOptions = [10_000, 25_000, 50_000, 100_000, 250_000]
-
-    init(currentLimit: Int, onSave: @escaping (Int) -> Void) {
-        self.currentLimit = currentLimit
-        self.onSave = onSave
-        _inputText = State(initialValue: String(currentLimit))
-    }
-
-    private var parsedLimit: Int? {
-        AppSettingsBounds.parseCustomDailyStepLimit(inputText)
-    }
-
-    var body: some View {
-        NavigationStack {
-            ZStack {
-                AppTheme.canvas.ignoresSafeArea()
-
-                ScrollView(showsIndicators: false) {
-                    VStack(alignment: .leading, spacing: 18) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("CUSTOM DAILY MAXIMUM")
-                                .font(.system(size: 11, weight: .bold))
-                                .tracking(1.2)
-                                .foregroundStyle(AppTheme.mutedInk)
-
-                            HStack(spacing: 8) {
-                                TextField("25000", text: $inputText)
-                                    .keyboardType(.numberPad)
-                                    .focused($isFieldFocused)
-                                    .font(.system(size: 28, weight: .bold, design: .rounded))
-                                    .monospacedDigit()
-                                    .foregroundStyle(AppTheme.ink)
-                                    .accessibilityIdentifier("settings.dailyLimit.customField")
-
-                                Text("steps")
-                                    .font(.system(size: 15, weight: .medium))
-                                    .foregroundStyle(AppTheme.mutedInk)
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
-                            .background(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(AppTheme.surface)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .strokeBorder(AppTheme.border, lineWidth: 1)
-                            )
-
-                            Text("Valid range: 1,000 – 500,000 steps (values outside are clamped).")
-                                .font(.system(size: 12))
-                                .foregroundStyle(AppTheme.mutedInk)
-                        }
-
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(quickOptions, id: \.self) { option in
-                                    let isSelected = parsedLimit == option
-                                    Button {
-                                        inputText = String(option)
-                                    } label: {
-                                        Text("\(option / 1_000)k")
-                                            .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                            .monospacedDigit()
-                                            .foregroundStyle(isSelected ? AppTheme.ctaForeground : AppTheme.ink)
-                                            .padding(.horizontal, 13)
-                                            .padding(.vertical, 7)
-                                            .background(
-                                                Capsule()
-                                                    .fill(isSelected ? AppTheme.ctaBackground : AppTheme.surface)
-                                            )
-                                            .overlay(
-                                                Capsule()
-                                                    .strokeBorder(
-                                                        isSelected ? Color.clear : AppTheme.border,
-                                                        lineWidth: 1
-                                                    )
-                                            )
-                                    }
-                                    .buttonStyle(ScalePressButtonStyle())
-                                }
-                            }
-                        }
-                    }
-                    .padding(20)
-                }
-                .scrollDismissesKeyboard(.interactively)
-            }
-            .safeAreaInset(edge: .bottom) {
-                Button {
-                    guard let value = parsedLimit else { return }
-                    onSave(value)
-                    dismiss()
-                } label: {
-                    Text("Save Daily Limit")
-                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                        .foregroundStyle(parsedLimit != nil ? Color.white : AppTheme.mutedInk)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(
-                                    parsedLimit != nil
-                                        ? AnyShapeStyle(AppTheme.accentGradient)
-                                        : AnyShapeStyle(AppTheme.subtleFill)
-                                )
-                        )
-                }
-                .buttonStyle(ScalePressButtonStyle())
-                .disabled(parsedLimit == nil)
-                .accessibilityIdentifier("settings.dailyLimit.saveButton")
-                .padding(.horizontal, 20)
-                .padding(.top, 10)
-                .padding(.bottom, 14)
-                .background(AppTheme.canvas.opacity(0.95))
-            }
-            .navigationTitle("Daily Step Limit")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
-            .onAppear {
-                isFieldFocused = true
             }
         }
     }

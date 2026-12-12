@@ -105,6 +105,26 @@ final class StepManagerTests: XCTestCase {
     }
 
     @MainActor
+    func testInjectSafelyRespectsConfigurableSingleInjectionCap() async {
+        let ctx = makeIsolatedContext()
+        defer { ctx.defaults.removePersistentDomain(forName: ctx.suiteName) }
+
+        ctx.defaults.set(false, forKey: AppSettingsKey.enableDailyLimit)
+        let manager = StepManager(store: ctx.store, defaults: ctx.defaults)
+
+        // Default cap is 50,000
+        let blocked = await manager.injectSafely(steps: 75_000)
+        XCTAssertFalse(blocked.success)
+        XCTAssertTrue(blocked.message?.contains("50,000") == true)
+
+        // Raising configurable cap allows 75,000
+        ctx.defaults.set(100_000, forKey: AppSettingsKey.maxSingleInjection)
+        let allowed = await manager.injectSafely(steps: 75_000)
+        XCTAssertTrue(allowed.success)
+        XCTAssertEqual(ctx.store.savedBatches, [75_000])
+    }
+
+    @MainActor
     func testDeductPreservesExcessRemainderAccurately() async {
         let ctx = makeIsolatedContext()
         defer { ctx.defaults.removePersistentDomain(forName: ctx.suiteName) }

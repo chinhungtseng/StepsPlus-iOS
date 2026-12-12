@@ -98,11 +98,24 @@ final class QuickPresetStoreTests: XCTestCase {
         let fallbackStore = QuickPresetStore(defaults: ctx.defaults)
         XCTAssertEqual(fallbackStore.presets, QuickPresetStore.defaultPresets)
 
-        let dirtyValues = [500, -10, 0, 500, 99_999, 250]
+        let dirtyValues = [500, -10, 0, 500, 999_999, 250]
         if let encoded = try? JSONEncoder().encode(dirtyValues) {
             ctx.defaults.set(encoded, forKey: AppSettingsKey.quickPresets)
         }
         let sanitizedStore = QuickPresetStore(defaults: ctx.defaults)
         XCTAssertEqual(sanitizedStore.presets, [250, 500])
+    }
+
+    @MainActor
+    func testRespectsConfiguredSingleInjectionCapAndPersistsHighPresets() {
+        let ctx = makeIsolatedDefaults()
+        defer { ctx.defaults.removePersistentDomain(forName: ctx.suiteName) }
+
+        ctx.defaults.set(100_000, forKey: AppSettingsKey.maxSingleInjection)
+        let store = QuickPresetStore(defaults: ctx.defaults)
+        XCTAssertEqual(store.addPreset(text: "75,000"), .success(75_000))
+
+        let reloaded = QuickPresetStore(defaults: ctx.defaults)
+        XCTAssertTrue(reloaded.presets.contains(75_000))
     }
 }
