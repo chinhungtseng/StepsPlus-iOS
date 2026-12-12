@@ -37,7 +37,7 @@ View Apple Health's deduplicated daily total alongside per-source breakdowns wit
 
 ## Core Features
 
-* **Adaptive Light & Dark Design:** Pure white minimalist Light Theme by default with a one-tap switch (in both the header and **Settings > Appearance**) to a high-contrast obsidian glass Dark Theme, paired with bespoke Light, Dark, and Tinted app icons.
+* **Adaptive Light & Dark Design & Bilingual UI:** Pure white minimalist Light Theme by default with a one-tap switch (in both the header and **Settings > Appearance & Language**) to a high-contrast obsidian glass Dark Theme, bespoke Light/Dark/Tinted app icons, and live **English (default) / 繁體中文** language switching without restarting the app.
 * **Drift-Free Background Execution:** Wall-clock monotonic timer (`AutoWalkManager`) paired with a cached, standards-compliant 1-second silent PCM WAV audio engine (with `AVAudioSession` interruption recovery) keeps Auto Walk accurate even while the screen is locked.
 * **Live Activities & Dynamic Island:** Adaptive Light/Dark Lock Screen and Dynamic Island widget (`GaitFitLiveActivity`) with OS-driven native countdown timers (`Text(timerInterval:countsDown:)`), circular completion gauges, and user-configurable step sync intervals (1–60s) with `NSSupportsLiveActivitiesFrequentUpdates` enabled.
 * **Humanized Pace:** Optional ±15% randomized variance per 10-second batch to mimic natural movement while reconciling to the exact target total. Can be toggled live mid-walk.
@@ -56,7 +56,7 @@ View Apple Health's deduplicated daily total alongside per-source breakdowns wit
 ├── GaitFit.xcodeproj/            # Xcode project (GaitFit, GaitFitWidget, GaitFitTests, GaitFitUITests)
 ├── GaitFit/
 │   ├── App/                      # GaitFitApp, NotificationDelegate
-│   ├── Core/                     # HealthStepStore, StepManager, StepInputValidator, AppSettings, QuickPresetStore, WalkPresetStore, BackgroundAudioManager
+│   ├── Core/                     # HealthStepStore, StepManager, StepInputValidator, AppSettings, AppLanguage, QuickPresetStore, WalkPresetStore, BackgroundAudioManager
 │   ├── Features/                 # Quick, AutoWalk, Stats, Settings, Root
 │   ├── Intents/                  # GaitFitIntents (App Intents & Shortcuts)
 │   ├── Shared/                   # WalkAttributes (shared with GaitFitWidget)

@@ -8,11 +8,15 @@ enum StepValidationError: LocalizedError, Equatable, Sendable {
     var errorDescription: String? {
         switch self {
         case .invalidNumber:
-            return "Please enter a valid number of steps."
+            return L10n.tr("Please enter a valid number of steps.", zhHant: "請輸入有效的步數。")
         case .nonPositive:
-            return "Steps must be greater than 0."
+            return L10n.tr("Steps must be greater than 0.", zhHant: "步數必須大於 0。")
         case .exceedsSingleInjectionCap(let max):
-            return "Step count cannot exceed the single-injection limit of \(max.formatted(.number)) steps."
+            let formatted = max.formatted(.number)
+            return L10n.tr(
+                "Step count cannot exceed the single-injection limit of \(formatted) steps.",
+                zhHant: "步數不可超過單次寫入上限 \(formatted) 步。"
+            )
         }
     }
 }

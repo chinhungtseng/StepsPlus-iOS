@@ -2,6 +2,7 @@ import SwiftUI
 
 struct QuickPresetEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.appLanguage) private var lang
 
     let editingAmount: Int?
     let maxAmount: Int
@@ -36,10 +37,10 @@ struct QuickPresetEditorSheet: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 18) {
                         VStack(alignment: .leading, spacing: 8) {
-                            SectionHeaderLabel(title: "Preset Step Count")
+                            SectionHeaderLabel(title: lang.t("Preset Step Count", zhHant: "預設步數"))
 
                             HStack(spacing: 8) {
-                                TextField("e.g. 2500", text: $amountText)
+                                TextField(lang.t("e.g. 2500", zhHant: "例如 2500"), text: $amountText)
                                     .keyboardType(.numberPad)
                                     .focused($isFieldFocused)
                                     .font(.system(size: 28, weight: .bold, design: .rounded))
@@ -47,7 +48,7 @@ struct QuickPresetEditorSheet: View {
                                     .foregroundStyle(AppTheme.ink)
                                     .accessibilityIdentifier("quick.presetEditor.amountField")
 
-                                Text("steps")
+                                Text(lang.t("steps", zhHant: "步"))
                                     .font(.system(size: 15, weight: .medium))
                                     .foregroundStyle(AppTheme.mutedInk)
                             }
@@ -63,7 +64,10 @@ struct QuickPresetEditorSheet: View {
                             )
 
                             Text(
-                                "Valid range: 1 – \(maxAmount.formatted(.number)) steps."
+                                lang.t(
+                                    "Valid range: 1 – \(maxAmount.formatted(.number)) steps.",
+                                    zhHant: "有效範圍：1 – \(maxAmount.formatted(.number)) 步。"
+                                )
                             )
                             .font(.system(size: 12))
                             .foregroundStyle(AppTheme.mutedInk)
@@ -72,9 +76,8 @@ struct QuickPresetEditorSheet: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(suggestions, id: \.self) { option in
-                                    let isSelected =
-                                        amountText.trimmingCharacters(in: .whitespacesAndNewlines)
-                                        == String(option)
+                                    let trimmed = amountText.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    let isSelected = trimmed == String(option)
                                     Button {
                                         amountText = String(option)
                                         validationError = nil
@@ -112,19 +115,23 @@ struct QuickPresetEditorSheet: View {
                         Button {
                             submit()
                         } label: {
-                            Text(editingAmount == nil ? "Add Preset" : "Save Changes")
-                                .font(.system(size: 16, weight: .bold, design: .rounded))
-                                .foregroundStyle(canSubmit ? Color.white : AppTheme.mutedInk)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 15)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                        .fill(
-                                            canSubmit
-                                                ? AnyShapeStyle(AppTheme.accentGradient)
-                                                : AnyShapeStyle(AppTheme.subtleFill)
-                                        )
-                                )
+                            Text(
+                                editingAmount == nil
+                                    ? lang.t("Add Preset", zhHant: "新增預設")
+                                    : lang.t("Save Changes", zhHant: "儲存變更")
+                            )
+                            .font(.system(size: 16, weight: .bold, design: .rounded))
+                            .foregroundStyle(canSubmit ? Color.white : AppTheme.mutedInk)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 15)
+                            .background(
+                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                    .fill(
+                                        canSubmit
+                                            ? AnyShapeStyle(AppTheme.accentGradient)
+                                            : AnyShapeStyle(AppTheme.subtleFill)
+                                    )
+                            )
                         }
                         .buttonStyle(ScalePressButtonStyle())
                         .disabled(!canSubmit)
@@ -134,15 +141,19 @@ struct QuickPresetEditorSheet: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle(editingAmount == nil ? "New Quick Preset" : "Edit Quick Preset")
+            .navigationTitle(
+                editingAmount == nil
+                    ? lang.t("New Quick Preset", zhHant: "新增快速預設")
+                    : lang.t("Edit Quick Preset", zhHant: "編輯快速預設")
+            )
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(lang.t("Cancel", zhHant: "取消")) { dismiss() }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Done") { isFieldFocused = false }
+                    Button(lang.t("Done", zhHant: "完成")) { isFieldFocused = false }
                         .fontWeight(.semibold)
                 }
             }

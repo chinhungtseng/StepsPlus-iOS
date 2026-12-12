@@ -66,7 +66,10 @@ final class LiveHealthStepStore: HealthStepStore {
             if write && healthStore.authorizationStatus(for: stepType) == .sharingDenied {
                 completion(
                     false,
-                    "HealthKit write permission is denied. Enable it in Settings > Health > Data Access."
+                    L10n.tr(
+                        "HealthKit write permission is denied. Enable it in Settings > Health > Data Access.",
+                        zhHant: "健康寫入權限已遭拒絕。請至「設定 > 健康 > 資料存取權」開啟。"
+                    )
                 )
                 return
             }
@@ -91,7 +94,10 @@ final class LiveHealthStepStore: HealthStepStore {
                 if write && self.healthStore.authorizationStatus(for: stepType) == .sharingDenied {
                     completion(
                         false,
-                        "HealthKit write permission is denied. Enable it in Settings > Health > Data Access."
+                        L10n.tr(
+                            "HealthKit write permission is denied. Enable it in Settings > Health > Data Access.",
+                            zhHant: "健康寫入權限已遭拒絕。請至「設定 > 健康 > 資料存取權」開啟。"
+                        )
                     )
                     return
                 }
@@ -125,11 +131,15 @@ final class LiveHealthStepStore: HealthStepStore {
                 let errorDesc = error?.localizedDescription
                 Task { @MainActor in
                     if success {
-                        completion(true, "\(Int(steps.rounded()).formatted(.number)) steps added")
+                        let count = Int(steps.rounded()).formatted(.number)
+                        completion(true, L10n.tr("\(count) steps added", zhHant: "已新增 \(count) 步"))
                     } else if let errorDesc {
-                        completion(false, "Error: \(errorDesc)")
+                        completion(false, L10n.tr("Error: \(errorDesc)", zhHant: "錯誤：\(errorDesc)"))
                     } else {
-                        completion(false, "Failed to save steps to HealthKit.")
+                        completion(
+                            false,
+                            L10n.tr("Failed to save steps to HealthKit.", zhHant: "無法將步數儲存至 Apple 健康。")
+                        )
                     }
                 }
             }
@@ -227,7 +237,10 @@ final class LiveHealthStepStore: HealthStepStore {
                         DeductOutcome(
                             success: false,
                             actualDeducted: 0,
-                            message: "No past \(Bundle.main.appName) entries found to delete."
+                            message: L10n.tr(
+                                "No past \(Bundle.main.appName) entries found to delete.",
+                                zhHant: "找不到先前由 \(Bundle.main.appName) 紀錄的步數可扣除。"
+                            )
                         )
                     )
                     return
@@ -269,7 +282,10 @@ final class LiveHealthStepStore: HealthStepStore {
                                     DeductOutcome(
                                         success: true,
                                         actualDeducted: stepsToRemove,
-                                        message: "Deducted \(Int(stepsToRemove.rounded()).formatted(.number)) steps"
+                                        message: L10n.tr(
+                                            "Deducted \(Int(stepsToRemove.rounded()).formatted(.number)) steps",
+                                            zhHant: "已扣除 \(Int(stepsToRemove.rounded()).formatted(.number)) 步"
+                                        )
                                     )
                                 )
                             } catch {
@@ -277,7 +293,10 @@ final class LiveHealthStepStore: HealthStepStore {
                                     DeductOutcome(
                                         success: true,
                                         actualDeducted: stepsFound,
-                                        message: "Deducted ~\(Int(stepsFound.rounded()).formatted(.number)) steps"
+                                        message: L10n.tr(
+                                            "Deducted ~\(Int(stepsFound.rounded()).formatted(.number)) steps",
+                                            zhHant: "已扣除約 \(Int(stepsFound.rounded()).formatted(.number)) 步"
+                                        )
                                     )
                                 )
                             }
@@ -286,7 +305,10 @@ final class LiveHealthStepStore: HealthStepStore {
                                 DeductOutcome(
                                     success: true,
                                     actualDeducted: stepsFound,
-                                    message: "Deducted \(Int(stepsFound.rounded()).formatted(.number)) steps"
+                                    message: L10n.tr(
+                                        "Deducted \(Int(stepsFound.rounded()).formatted(.number)) steps",
+                                        zhHant: "已扣除 \(Int(stepsFound.rounded()).formatted(.number)) 步"
+                                    )
                                 )
                             )
                         }
@@ -426,7 +448,8 @@ final class LiveHealthStepStore: HealthStepStore {
             completion: @escaping @MainActor (Bool, String) -> Void
         ) {
             entries.append(steps)
-            completion(true, "\(Int(steps.rounded()).formatted(.number)) steps added")
+            let count = Int(steps.rounded()).formatted(.number)
+            completion(true, L10n.tr("\(count) steps added", zhHant: "已新增 \(count) 步"))
         }
 
         func deductAppSteps(
@@ -438,7 +461,10 @@ final class LiveHealthStepStore: HealthStepStore {
                     DeductOutcome(
                         success: false,
                         actualDeducted: 0,
-                        message: "No past \(appSourceName) entries found to delete."
+                        message: L10n.tr(
+                            "No past \(appSourceName) entries found to delete.",
+                            zhHant: "找不到先前由 \(appSourceName) 紀錄的步數可扣除。"
+                        )
                     )
                 )
                 return
@@ -452,19 +478,21 @@ final class LiveHealthStepStore: HealthStepStore {
             let excess = removed - stepsToRemove
             if excess > 0.5 {
                 entries.append(excess.rounded())
+                let count = Int(stepsToRemove.rounded()).formatted(.number)
                 completion(
                     DeductOutcome(
                         success: true,
                         actualDeducted: stepsToRemove,
-                        message: "Deducted \(Int(stepsToRemove.rounded()).formatted(.number)) steps"
+                        message: L10n.tr("Deducted \(count) steps", zhHant: "已扣除 \(count) 步")
                     )
                 )
             } else {
+                let count = Int(removed.rounded()).formatted(.number)
                 completion(
                     DeductOutcome(
                         success: true,
                         actualDeducted: removed,
-                        message: "Deducted \(Int(removed.rounded()).formatted(.number)) steps"
+                        message: L10n.tr("Deducted \(count) steps", zhHant: "已扣除 \(count) 步")
                     )
                 )
             }

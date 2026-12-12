@@ -3,6 +3,7 @@ import SwiftUI
 /// Isolated 1 Hz chronograph dial so countdown updates redraw only this card.
 struct ChronographDialView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appLanguage) private var lang
     var manager: AutoWalkManager
     @State private var pulseActive = false
 
@@ -12,8 +13,8 @@ struct ChronographDialView: View {
     }
 
     private var statusText: String {
-        if !manager.isRunning { return "Ready" }
-        return manager.isPaused ? "Paused" : "Walking"
+        if !manager.isRunning { return lang.t("Ready", zhHant: "就緒") }
+        return manager.isPaused ? lang.t("Paused", zhHant: "已暫停") : lang.t("Walking", zhHant: "步行中")
     }
 
     private var ringGradient: AngularGradient {
@@ -36,7 +37,10 @@ struct ChronographDialView: View {
     private var estimatedFinishText: String? {
         guard manager.isRunning, !manager.isPaused, manager.timeRemaining > 0 else { return nil }
         let finish = Date.now.addingTimeInterval(manager.timeRemaining)
-        return "Ends \(finish.formatted(date: .omitted, time: .shortened))"
+        let formattedTime = finish.formatted(
+            Date.FormatStyle(date: .omitted, time: .shortened).locale(lang.locale)
+        )
+        return lang.t("Ends \(formattedTime)", zhHant: "預計 \(formattedTime) 結束")
     }
 
     var body: some View {
@@ -135,14 +139,16 @@ struct ChronographDialView: View {
                         .accessibilityIdentifier("autowalk.countdown")
 
                     if manager.isRunning {
-                        Text("+\(Int(manager.totalStepsInjected.rounded()).formatted(.number)) steps")
+                        let injected = Int(manager.totalStepsInjected.rounded()).formatted(.number)
+                        Text(lang.t("+\(injected) steps", zhHant: "+\(injected) 步"))
                             .font(.system(size: 13.5, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .contentTransition(.numericText())
                             .foregroundStyle(AppTheme.accent)
                             .accessibilityIdentifier("autowalk.injectedSteps")
                     } else {
-                        Text("\(manager.projectedTotalSteps.formatted(.number)) target steps")
+                        let target = manager.projectedTotalSteps.formatted(.number)
+                        Text(lang.t("\(target) target steps", zhHant: "目標 \(target) 步"))
                             .font(.system(size: 12, weight: .medium, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(AppTheme.mutedInk)

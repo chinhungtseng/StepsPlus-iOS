@@ -2,6 +2,7 @@ import Foundation
 
 nonisolated enum AppSettingsKey {
     static let isDarkMode = "isDarkMode"
+    static let appLanguage = "appLanguage"
     static let enableDailyLimit = "enableDailyLimit"
     static let dailyStepLimit = "dailyStepLimit"
     static let maxSingleInjection = "maxSingleInjection"
@@ -67,6 +68,7 @@ nonisolated enum AppSettingsBounds {
 
 nonisolated struct AppSettingsReader: Sendable {
     let isDarkMode: Bool
+    let appLanguage: AppLanguage
     let enableDailyLimit: Bool
     let dailyStepLimit: Int
     let maxSingleInjection: Int
@@ -78,6 +80,7 @@ nonisolated struct AppSettingsReader: Sendable {
 
     static func load(from defaults: UserDefaults = .standard) -> AppSettingsReader {
         let isDarkMode = (defaults.object(forKey: AppSettingsKey.isDarkMode) as? Bool) ?? false
+        let appLanguage = AppLanguage.current(from: defaults)
         let enableDailyLimit = (defaults.object(forKey: AppSettingsKey.enableDailyLimit) as? Bool) ?? true
         let rawDailyLimit =
             (defaults.object(forKey: AppSettingsKey.dailyStepLimit) as? Int)
@@ -99,6 +102,7 @@ nonisolated struct AppSettingsReader: Sendable {
 
         return AppSettingsReader(
             isDarkMode: isDarkMode,
+            appLanguage: appLanguage,
             enableDailyLimit: enableDailyLimit,
             dailyStepLimit: AppSettingsBounds.clampDailyStepLimit(rawDailyLimit),
             maxSingleInjection: AppSettingsBounds.clampMaxSingleInjection(rawMaxSingle),

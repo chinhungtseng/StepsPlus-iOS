@@ -9,12 +9,23 @@ nonisolated enum QuickPresetValidationError: LocalizedError, Equatable, Sendable
     var errorDescription: String? {
         switch self {
         case .invalidAmount(let range):
-            return
-                "Enter a step count between \(range.lowerBound.formatted(.number)) and \(range.upperBound.formatted(.number))."
+            let lower = range.lowerBound.formatted(.number)
+            let upper = range.upperBound.formatted(.number)
+            return L10n.tr(
+                "Enter a step count between \(lower) and \(upper).",
+                zhHant: "請輸入 \(lower) 到 \(upper) 之間的步數。"
+            )
         case .duplicateAmount(let amount):
-            return "\(amount.formatted(.number)) steps is already in your presets."
+            let formatted = amount.formatted(.number)
+            return L10n.tr(
+                "\(formatted) steps is already in your presets.",
+                zhHant: "\(formatted) 步已在您的預設清單中。"
+            )
         case .presetLimitReached(let max):
-            return "You can save up to \(max) quick presets."
+            return L10n.tr(
+                "You can save up to \(max) quick presets.",
+                zhHant: "最多只能儲存 \(max) 組快速預設。"
+            )
         }
     }
 }

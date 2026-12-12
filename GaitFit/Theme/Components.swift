@@ -117,6 +117,7 @@ struct IconBadge: View {
 }
 
 struct ThemeToggleButton: View {
+    @Environment(\.appLanguage) private var lang
     @AppStorage(AppSettingsKey.isDarkMode) private var isDarkMode = false
 
     var body: some View {
@@ -135,7 +136,11 @@ struct ThemeToggleButton: View {
                 .shadow(color: Color.black.opacity(0.05), radius: 8, x: 0, y: 3)
         }
         .buttonStyle(ScalePressButtonStyle())
-        .accessibilityLabel(isDarkMode ? "Switch to Light Theme" : "Switch to Dark Theme")
+        .accessibilityLabel(
+            isDarkMode
+                ? lang.t("Switch to Light Theme", zhHant: "切換為淺色主題")
+                : lang.t("Switch to Dark Theme", zhHant: "切換為深色主題")
+        )
         .accessibilityIdentifier("theme.toggleButton")
     }
 }
@@ -297,6 +302,7 @@ struct CleanStepperRow: View {
 
 struct CustomStepCapSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.appLanguage) private var lang
 
     let navigationTitle: String
     let headerLabel: String
@@ -357,7 +363,7 @@ struct CustomStepCapSheet: View {
                                     .foregroundStyle(AppTheme.ink)
                                     .accessibilityIdentifier("\(identifierPrefix).customField")
 
-                                Text("steps")
+                                Text(lang.t("steps", zhHant: "步"))
                                     .font(.system(size: 15, weight: .medium))
                                     .foregroundStyle(AppTheme.mutedInk)
                             }
@@ -373,7 +379,11 @@ struct CustomStepCapSheet: View {
                             )
 
                             Text(
-                                "Valid range: \(allowedRange.lowerBound.formatted(.number)) – \(allowedRange.upperBound.formatted(.number)) steps (values outside are clamped)."
+                                lang.t(
+                                    "Valid range: \(allowedRange.lowerBound.formatted(.number)) – \(allowedRange.upperBound.formatted(.number)) steps (values outside are clamped).",
+                                    zhHant:
+                                        "有效範圍：\(allowedRange.lowerBound.formatted(.number)) – \(allowedRange.upperBound.formatted(.number)) 步（超出範圍將自動調整）。"
+                                )
                             )
                             .font(.system(size: 12))
                             .foregroundStyle(AppTheme.mutedInk)
@@ -440,11 +450,11 @@ struct CustomStepCapSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(lang.t("Cancel", zhHant: "取消")) { dismiss() }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Done") { isFieldFocused = false }
+                    Button(lang.t("Done", zhHant: "完成")) { isFieldFocused = false }
                         .fontWeight(.semibold)
                 }
             }

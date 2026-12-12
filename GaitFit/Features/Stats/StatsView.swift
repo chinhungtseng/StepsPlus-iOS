@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct StatsView: View {
+    @Environment(\.appLanguage) private var lang
     private var stepManager = StepManager.shared
 
     @AppStorage(AppSettingsKey.enableDailyLimit) private var enableDailyLimit = true
@@ -44,12 +45,14 @@ struct StatsView: View {
             VStack(spacing: 0) {
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Today")
+                        Text(lang.t("Today", zhHant: "今日步數"))
                             .font(.system(size: 32, weight: .bold, design: .rounded))
                             .foregroundStyle(AppTheme.ink)
-                        Text(Date.now.formatted(date: .abbreviated, time: .omitted))
-                            .font(.system(size: 14))
-                            .foregroundStyle(AppTheme.mutedInk)
+                        Text(
+                            Date.now.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(lang.locale))
+                        )
+                        .font(.system(size: 14))
+                        .foregroundStyle(AppTheme.mutedInk)
                     }
 
                     Spacer()
@@ -76,7 +79,7 @@ struct StatsView: View {
                     }
                     .buttonStyle(ScalePressButtonStyle())
                     .disabled(isRefreshing)
-                    .accessibilityLabel("Refresh Today's Steps")
+                    .accessibilityLabel(lang.t("Refresh Today's Steps", zhHant: "重新整理今日步數"))
                     .accessibilityIdentifier("stats.refreshButton")
                 }
                 .padding(.horizontal, 20)
@@ -88,7 +91,7 @@ struct StatsView: View {
                     VStack(spacing: 12) {
                         ProgressView()
                             .tint(AppTheme.accent)
-                        Text("Loading HealthKit data…")
+                        Text(lang.t("Loading HealthKit data…", zhHant: "正在載入健康資料…"))
                             .font(.system(size: 14))
                             .foregroundStyle(AppTheme.mutedInk)
                     }
@@ -99,7 +102,7 @@ struct StatsView: View {
                             VStack(alignment: .leading, spacing: 16) {
                                 HStack(alignment: .center, spacing: 16) {
                                     VStack(alignment: .leading, spacing: 8) {
-                                        SectionHeaderLabel(title: "Apple Health Total")
+                                        SectionHeaderLabel(title: lang.t("Apple Health Total", zhHant: "Apple 健康總計"))
 
                                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                                             Text(Int(totalSteps.rounded()).formatted(.number))
@@ -108,7 +111,7 @@ struct StatsView: View {
                                                 .contentTransition(.numericText())
                                                 .foregroundStyle(AppTheme.ink)
                                                 .accessibilityIdentifier("stats.totalSteps")
-                                            Text("steps")
+                                            Text(lang.t("steps", zhHant: "步"))
                                                 .font(.system(size: 15, weight: .medium))
                                                 .foregroundStyle(AppTheme.mutedInk)
                                         }
@@ -117,8 +120,11 @@ struct StatsView: View {
                                             let remaining = max(0, dailyStepLimit - Int(totalSteps.rounded()))
                                             Text(
                                                 remaining > 0
-                                                    ? "\(remaining.formatted(.number)) remaining before limit"
-                                                    : "Daily ceiling reached"
+                                                    ? lang.t(
+                                                        "\(remaining.formatted(.number)) remaining before limit",
+                                                        zhHant: "距離上限還差 \(remaining.formatted(.number)) 步"
+                                                    )
+                                                    : lang.t("Daily ceiling reached", zhHant: "已達每日上限")
                                             )
                                             .font(.system(size: 12.5, weight: .medium, design: .rounded))
                                             .foregroundStyle(remaining > 0 ? AppTheme.mutedInk : AppTheme.warning)
@@ -173,19 +179,24 @@ struct StatsView: View {
                             .fancyCard(cornerRadius: 24, padding: 22)
 
                             VStack(alignment: .leading, spacing: 12) {
-                                SectionHeaderLabel(title: "Data Sources")
+                                SectionHeaderLabel(title: lang.t("Data Sources", zhHant: "資料來源"))
 
                                 VStack(alignment: .leading, spacing: 18) {
                                     if sources.isEmpty {
                                         VStack(spacing: 10) {
                                             IconBadge(systemName: "figure.walk", tint: AppTheme.mutedInk, size: 46)
-                                            Text("No step data recorded today")
+                                            Text(lang.t("No step data recorded today", zhHant: "今日尚無步數紀錄"))
                                                 .font(.system(size: 15, weight: .semibold))
                                                 .foregroundStyle(AppTheme.ink)
                                                 .accessibilityIdentifier("stats.emptyState")
-                                            Text("Add steps from Quick or start an Auto Walk.")
-                                                .font(.system(size: 13))
-                                                .foregroundStyle(AppTheme.mutedInk)
+                                            Text(
+                                                lang.t(
+                                                    "Add steps from Quick or start an Auto Walk.",
+                                                    zhHant: "可從「快速」新增步數，或開始「自動步行」。"
+                                                )
+                                            )
+                                            .font(.system(size: 13))
+                                            .foregroundStyle(AppTheme.mutedInk)
                                         }
                                         .frame(maxWidth: .infinity)
                                         .padding(.vertical, 24)
@@ -210,7 +221,7 @@ struct StatsView: View {
                                                                 .foregroundStyle(AppTheme.ink)
 
                                                             if isCurrent {
-                                                                Text("App")
+                                                                Text(lang.t("App", zhHant: "本 App"))
                                                                     .font(.system(size: 10, weight: .bold))
                                                                     .foregroundStyle(AppTheme.accent)
                                                                     .padding(.horizontal, 7)
@@ -219,9 +230,14 @@ struct StatsView: View {
                                                                         Capsule().fill(AppTheme.accent.opacity(0.14)))
                                                             }
                                                         }
-                                                        Text("\(sharePct)% of logged sources")
-                                                            .font(.system(size: 11.5, weight: .medium))
-                                                            .foregroundStyle(AppTheme.mutedInk)
+                                                        Text(
+                                                            lang.t(
+                                                                "\(sharePct)% of logged sources",
+                                                                zhHant: "佔所有紀錄來源 \(sharePct)%"
+                                                            )
+                                                        )
+                                                        .font(.system(size: 11.5, weight: .medium))
+                                                        .foregroundStyle(AppTheme.mutedInk)
                                                     }
 
                                                     Spacer()

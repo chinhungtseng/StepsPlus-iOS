@@ -48,15 +48,27 @@ nonisolated enum WalkPresetValidationError: LocalizedError, Equatable, Sendable 
     var errorDescription: String? {
         switch self {
         case .emptyTitle:
-            return "Enter a preset title."
+            return L10n.tr("Enter a preset title.", zhHant: "請輸入預設名稱。")
         case .titleTooLong(let max):
-            return "Preset title must be \(max) characters or fewer."
+            return L10n.tr(
+                "Preset title must be \(max) characters or fewer.",
+                zhHant: "預設名稱不可超過 \(max) 個字元。"
+            )
         case .invalidDuration(let range):
-            return "Duration must be between \(range.lowerBound) and \(range.upperBound) minutes."
+            return L10n.tr(
+                "Duration must be between \(range.lowerBound) and \(range.upperBound) minutes.",
+                zhHant: "時長必須介於 \(range.lowerBound) 到 \(range.upperBound) 分鐘之間。"
+            )
         case .invalidPace(let range):
-            return "Pace must be between \(range.lowerBound) and \(range.upperBound) steps/min."
+            return L10n.tr(
+                "Pace must be between \(range.lowerBound) and \(range.upperBound) steps/min.",
+                zhHant: "步頻必須介於 \(range.lowerBound) 到 \(range.upperBound) 步/分之間。"
+            )
         case .presetLimitReached(let max):
-            return "You can save up to \(max) presets."
+            return L10n.tr(
+                "You can save up to \(max) presets.",
+                zhHant: "最多只能儲存 \(max) 組預設。"
+            )
         }
     }
 }

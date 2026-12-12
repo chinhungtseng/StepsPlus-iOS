@@ -325,4 +325,43 @@ final class GaitFitUITests: XCTestCase {
         expectation(for: updatedLimitPredicate, evaluatedWith: limitValue)
         waitForExpectations(timeout: uiTimeout)
     }
+
+    @MainActor
+    func testSettingsLanguageSwitchToTraditionalChineseAndBack() {
+        let app = launchApp()
+        app.tabBars.buttons["Settings"].tap()
+
+        // Default language must be English
+        let settingsTitle = app.staticTexts["settings.title"]
+        XCTAssertTrue(settingsTitle.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(settingsTitle.label, "Settings")
+
+        // Switch to 繁體中文
+        let zhButton = app.buttons["settings.language.zhHant"]
+        XCTAssertTrue(zhButton.waitForExistence(timeout: uiTimeout))
+        zhButton.tap()
+
+        let zhTitlePredicate = NSPredicate(format: "label == %@", "設定")
+        expectation(for: zhTitlePredicate, evaluatedWith: settingsTitle)
+        waitForExpectations(timeout: uiTimeout)
+
+        // Verify tab bar and Quick page update immediately to 繁體中文
+        let quickTabZh = app.tabBars.buttons["快速"]
+        XCTAssertTrue(quickTabZh.waitForExistence(timeout: uiTimeout))
+        quickTabZh.tap()
+
+        let presetsHeader = app.staticTexts["quick.presets.header"]
+        XCTAssertTrue(presetsHeader.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(presetsHeader.label, "快速預設")
+
+        // Switch back to English
+        app.tabBars.buttons["設定"].tap()
+        let enButton = app.buttons["settings.language.en"]
+        XCTAssertTrue(enButton.waitForExistence(timeout: uiTimeout))
+        enButton.tap()
+
+        let enTitlePredicate = NSPredicate(format: "label == %@", "Settings")
+        expectation(for: enTitlePredicate, evaluatedWith: settingsTitle)
+        waitForExpectations(timeout: uiTimeout)
+    }
 }
