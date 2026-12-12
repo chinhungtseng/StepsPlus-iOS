@@ -2,6 +2,7 @@ import SwiftUI
 
 struct QuickInjectView: View {
     private var stepManager = StepManager.shared
+    @Bindable private var presetStore = QuickPresetStore.shared
     private let maxSteps: Double = StepManager.maxSingleInjection
 
     @AppStorage(AppSettingsKey.enableDailyLimit) private var enableDailyLimit = true
@@ -9,6 +10,9 @@ struct QuickInjectView: View {
 
     @State private var isAdding = true
     @State private var isProcessing = false
+    @State private var isEditingPresets = false
+    @State private var showAddPresetSheet = false
+    @State private var presetBeingEdited: EditablePresetAmount?
     @State private var customStepsString = ""
     @State private var showConfirmation = false
     @State private var pendingSteps: Double = 0
@@ -22,7 +26,11 @@ struct QuickInjectView: View {
     @FocusState private var isCustomFieldFocused: Bool
     @Namespace private var modeNamespace
 
-    private let presets: [Int] = [100, 1_000, 2_000, 3_000, 5_000, 10_000]
+    private struct EditablePresetAmount: Identifiable {
+        let id: Int
+        var amount: Int { id }
+    }
+
     private let columns = [
         GridItem(.flexible(), spacing: 12),
         GridItem(.flexible(), spacing: 12),
@@ -147,138 +155,9 @@ struct QuickInjectView: View {
                             .strokeBorder(AppTheme.border, lineWidth: 1)
                     )
 
-                    // Quick Presets
-                    VStack(alignment: .leading, spacing: 12) {
-                        SectionHeaderLabel(title: "Quick Presets")
+                    quickPresetsSection
 
-                        LazyVGrid(columns: columns, spacing: 10) {
-                            ForEach(presets, id: \.self) { steps in
-                                Button {
-                                    tapHapticCount += 1
-                                    prepareForAction(steps: Double(steps))
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        HStack {
-                                            ZStack {
-                                                Circle()
-                                                    .fill(activeTint.opacity(0.12))
-                                                    .frame(width: 24, height: 24)
-                                                Image(systemName: isAdding ? "plus" : "minus")
-                                                    .font(.system(size: 10, weight: .bold))
-                                                    .foregroundStyle(activeTint)
-                                            }
-                                            Spacer()
-                                            Image(systemName: isAdding ? "arrow.up.right" : "arrow.down.right")
-                                                .font(.system(size: 11, weight: .semibold))
-                                                .foregroundStyle(AppTheme.mutedInk.opacity(0.55))
-                                        }
-
-                                        Text(steps.formatted(.number))
-                                            .font(.system(size: 22, weight: .bold, design: .rounded))
-                                            .monospacedDigit()
-                                            .foregroundStyle(AppTheme.ink)
-
-                                        Text("steps")
-                                            .font(.system(size: 11.5, weight: .medium))
-                                            .foregroundStyle(AppTheme.mutedInk)
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .fancyCard(cornerRadius: 18, padding: 13)
-                                    .opacity(isProcessing ? 0.55 : 1.0)
-                                }
-                                .buttonStyle(ScalePressButtonStyle())
-                                .disabled(isProcessing)
-                                .accessibilityIdentifier("quick.preset.\(steps)")
-                            }
-                        }
-                    }
-
-                    // Custom Amount
-                    VStack(alignment: .leading, spacing: 12) {
-                        SectionHeaderLabel(title: "Custom Amount")
-
-                        HStack(spacing: 12) {
-                            HStack(spacing: 8) {
-                                Text(isAdding ? "+" : "−")
-                                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                                    .foregroundStyle(activeTint)
-
-                                TextField("Up to \(Int(maxSteps).formatted(.number))", text: $customStepsString)
-                                    .keyboardType(.numberPad)
-                                    .focused($isCustomFieldFocused)
-                                    .font(.system(size: 18, weight: .semibold, design: .rounded))
-                                    .monospacedDigit()
-                                    .disabled(isProcessing)
-                                    .accessibilityIdentifier("quick.customField")
-
-                                if !customStepsString.isEmpty {
-                                    Text("steps")
-                                        .font(.system(size: 13, weight: .medium))
-                                        .foregroundStyle(AppTheme.mutedInk)
-                                }
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 14)
-                            .background(
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(AppTheme.subtleFill)
-                            )
-
-                            Button {
-                                tapHapticCount += 1
-                                isCustomFieldFocused = false
-                                switch StepInputValidator.parseStepCount(customStepsString, clampToCap: true) {
-                                case .success(let steps):
-                                    prepareForAction(steps: steps)
-                                    customStepsString = ""
-                                case .failure(let error):
-                                    alertMessage = error.localizedDescription
-                                    showResultAlert = true
-                                }
-                            } label: {
-                                Group {
-                                    if isProcessing {
-                                        ProgressView()
-                                            .tint(AppTheme.ctaForeground)
-                                    } else {
-                                        Image(systemName: isAdding ? "arrow.up" : "arrow.down")
-                                            .font(.system(size: 17, weight: .bold))
-                                            .foregroundStyle(
-                                                customStepsString.isEmpty ? AppTheme.mutedInk : Color.white
-                                            )
-                                    }
-                                }
-                                .frame(width: 50, height: 50)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(
-                                            (customStepsString.isEmpty && !isProcessing)
-                                                ? AnyShapeStyle(AppTheme.subtleFill)
-                                                : (isAdding
-                                                    ? AnyShapeStyle(AppTheme.accentGradient)
-                                                    : AnyShapeStyle(AppTheme.destructiveGradient))
-                                        )
-                                )
-                                .shadow(
-                                    color: (customStepsString.isEmpty && !isProcessing)
-                                        ? .clear
-                                        : activeTint.opacity(0.28),
-                                    radius: 10,
-                                    x: 0,
-                                    y: 4
-                                )
-                            }
-                            .buttonStyle(ScalePressButtonStyle())
-                            .disabled(customStepsString.isEmpty || isProcessing)
-                            .accessibilityIdentifier("quick.customSubmit")
-                        }
-                        .fancyCard(
-                            cornerRadius: 20,
-                            padding: 12,
-                            highlightTint: isCustomFieldFocused ? activeTint : nil
-                        )
-                        .animation(.easeInOut(duration: 0.2), value: isCustomFieldFocused)
-                    }
+                    customAmountSection
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 36)
@@ -296,6 +175,33 @@ struct QuickInjectView: View {
         .sensoryFeedback(.success, trigger: successHapticCount)
         .task {
             await stepManager.refreshTodayTotalAsync()
+        }
+        .onChange(of: isProcessing) { _, processing in
+            if processing {
+                isEditingPresets = false
+            }
+        }
+        .sheet(isPresented: $showAddPresetSheet) {
+            QuickPresetEditorSheet { text in
+                let result = presetStore.addPreset(text: text)
+                if case .success(let added) = result {
+                    presentToast("Saved \(added.formatted(.number)) preset")
+                }
+                return result
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $presetBeingEdited) { editable in
+            QuickPresetEditorSheet(editingAmount: editable.amount) { text in
+                let result = presetStore.updatePreset(oldAmount: editable.amount, newText: text)
+                if case .success(let updated) = result {
+                    presentToast("Updated to \(updated.formatted(.number))")
+                }
+                return result
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -318,6 +224,286 @@ struct QuickInjectView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(alertMessage)
+        }
+    }
+
+    private var quickPresetsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                SectionHeaderLabel(title: "Quick Presets")
+                Spacer()
+
+                if !isProcessing {
+                    if isEditingPresets {
+                        Button {
+                            tapHapticCount += 1
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                presetStore.restoreDefaults()
+                            }
+                            presentToast("Default presets restored")
+                        } label: {
+                            Text("Reset")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(AppTheme.mutedInk)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(Capsule().fill(AppTheme.subtleFill))
+                        }
+                        .buttonStyle(ScalePressButtonStyle())
+                        .accessibilityIdentifier("quick.presets.restoreButton")
+                    }
+
+                    if !presetStore.presets.isEmpty {
+                        Button {
+                            tapHapticCount += 1
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                                isEditingPresets.toggle()
+                            }
+                        } label: {
+                            Text(isEditingPresets ? "Done" : "Edit")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(isEditingPresets ? AppTheme.accent : AppTheme.mutedInk)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(
+                                    Capsule()
+                                        .fill(
+                                            isEditingPresets
+                                                ? AppTheme.accent.opacity(0.12) : AppTheme.subtleFill
+                                        )
+                                )
+                        }
+                        .buttonStyle(ScalePressButtonStyle())
+                        .accessibilityIdentifier("quick.presets.editButton")
+                    }
+
+                    Button {
+                        tapHapticCount += 1
+                        isCustomFieldFocused = false
+                        isEditingPresets = false
+                        showAddPresetSheet = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 11, weight: .bold))
+                            Text("Add")
+                                .font(.system(size: 12, weight: .semibold))
+                        }
+                        .foregroundStyle(AppTheme.accent)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(AppTheme.accent.opacity(0.12)))
+                    }
+                    .buttonStyle(ScalePressButtonStyle())
+                    .disabled(presetStore.presets.count >= QuickPresetStore.maxPresetCount)
+                    .accessibilityIdentifier("quick.presets.addButton")
+                }
+            }
+
+            if presetStore.presets.isEmpty {
+                HStack(spacing: 12) {
+                    Text("No saved presets yet.")
+                        .font(.system(size: 13.5, weight: .medium))
+                        .foregroundStyle(AppTheme.mutedInk)
+                    Spacer()
+                    Button("Restore Defaults") {
+                        tapHapticCount += 1
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                            presetStore.restoreDefaults()
+                        }
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(AppTheme.accent)
+                    .disabled(isProcessing)
+                }
+                .fancyCard(cornerRadius: 16, padding: 14)
+            } else {
+                LazyVGrid(columns: columns, spacing: 10) {
+                    ForEach(presetStore.presets, id: \.self) { steps in
+                        presetCard(steps)
+                    }
+                }
+                .padding(.top, isEditingPresets ? 4 : 0)
+            }
+        }
+    }
+
+    private func presetCard(_ steps: Int) -> some View {
+        ZStack(alignment: .topTrailing) {
+            Button {
+                tapHapticCount += 1
+                if isEditingPresets {
+                    presetBeingEdited = EditablePresetAmount(id: steps)
+                } else {
+                    prepareForAction(steps: Double(steps))
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        ZStack {
+                            Circle()
+                                .fill(activeTint.opacity(0.12))
+                                .frame(width: 24, height: 24)
+                            Image(systemName: isEditingPresets ? "pencil" : (isAdding ? "plus" : "minus"))
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(isEditingPresets ? AppTheme.accent : activeTint)
+                        }
+                        Spacer()
+                        Image(systemName: isAdding ? "arrow.up.right" : "arrow.down.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(AppTheme.mutedInk.opacity(0.55))
+                    }
+
+                    Text(steps.formatted(.number))
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(AppTheme.ink)
+
+                    Text("steps")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(AppTheme.mutedInk)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fancyCard(
+                    cornerRadius: 18,
+                    padding: 13,
+                    highlightTint: isEditingPresets ? AppTheme.accent : nil
+                )
+                .opacity(isProcessing ? 0.55 : 1.0)
+            }
+            .buttonStyle(ScalePressButtonStyle())
+            .disabled(isProcessing)
+            .accessibilityIdentifier("quick.preset.\(steps)")
+            .contextMenu {
+                if !isProcessing {
+                    Button {
+                        presetBeingEdited = EditablePresetAmount(id: steps)
+                    } label: {
+                        Label("Edit Preset", systemImage: "pencil")
+                    }
+
+                    Button(role: .destructive) {
+                        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                            presetStore.removePreset(steps)
+                        }
+                        presentToast("Removed \(steps.formatted(.number)) preset")
+                    } label: {
+                        Label("Delete Preset", systemImage: "trash")
+                    }
+                }
+            }
+
+            if isEditingPresets && !isProcessing {
+                Button {
+                    tapHapticCount += 1
+                    withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                        presetStore.removePreset(steps)
+                        if presetStore.presets.isEmpty {
+                            isEditingPresets = false
+                        }
+                    }
+                    presentToast("Removed \(steps.formatted(.number)) preset")
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(Color.white)
+                        .frame(width: 22, height: 22)
+                        .background(Circle().fill(AppTheme.destructive))
+                        .shadow(color: Color.black.opacity(0.18), radius: 3, x: 0, y: 1)
+                }
+                .buttonStyle(ScalePressButtonStyle())
+                .offset(x: 6, y: -6)
+                .accessibilityLabel("Delete \(steps.formatted(.number)) preset")
+                .accessibilityIdentifier("quick.preset.delete.\(steps)")
+            }
+        }
+    }
+
+    private var customAmountSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeaderLabel(title: "Custom Amount")
+
+            HStack(spacing: 12) {
+                HStack(spacing: 8) {
+                    Text(isAdding ? "+" : "−")
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundStyle(activeTint)
+
+                    TextField("Up to \(Int(maxSteps).formatted(.number))", text: $customStepsString)
+                        .keyboardType(.numberPad)
+                        .focused($isCustomFieldFocused)
+                        .font(.system(size: 18, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .disabled(isProcessing)
+                        .accessibilityIdentifier("quick.customField")
+
+                    if !customStepsString.isEmpty {
+                        Text("steps")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(AppTheme.mutedInk)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(AppTheme.subtleFill)
+                )
+
+                Button {
+                    tapHapticCount += 1
+                    isCustomFieldFocused = false
+                    switch StepInputValidator.parseStepCount(customStepsString, clampToCap: true) {
+                    case .success(let steps):
+                        prepareForAction(steps: steps)
+                        customStepsString = ""
+                    case .failure(let error):
+                        alertMessage = error.localizedDescription
+                        showResultAlert = true
+                    }
+                } label: {
+                    Group {
+                        if isProcessing {
+                            ProgressView()
+                                .tint(AppTheme.ctaForeground)
+                        } else {
+                            Image(systemName: isAdding ? "arrow.up" : "arrow.down")
+                                .font(.system(size: 17, weight: .bold))
+                                .foregroundStyle(
+                                    customStepsString.isEmpty ? AppTheme.mutedInk : Color.white
+                                )
+                        }
+                    }
+                    .frame(width: 50, height: 50)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(
+                                (customStepsString.isEmpty && !isProcessing)
+                                    ? AnyShapeStyle(AppTheme.subtleFill)
+                                    : (isAdding
+                                        ? AnyShapeStyle(AppTheme.accentGradient)
+                                        : AnyShapeStyle(AppTheme.destructiveGradient))
+                            )
+                    )
+                    .shadow(
+                        color: (customStepsString.isEmpty && !isProcessing)
+                            ? .clear
+                            : activeTint.opacity(0.28),
+                        radius: 10,
+                        x: 0,
+                        y: 4
+                    )
+                }
+                .buttonStyle(ScalePressButtonStyle())
+                .disabled(customStepsString.isEmpty || isProcessing)
+                .accessibilityIdentifier("quick.customSubmit")
+            }
+            .fancyCard(
+                cornerRadius: 20,
+                padding: 12,
+                highlightTint: isCustomFieldFocused ? activeTint : nil
+            )
+            .animation(.easeInOut(duration: 0.2), value: isCustomFieldFocused)
         }
     }
 
@@ -384,15 +570,8 @@ struct QuickInjectView: View {
                     alertMessage = warningText
                     showResultAlert = true
                 } else {
-                    toastMessage = result.message ?? "Success!"
+                    presentToast(result.message ?? "Success!")
                     successHapticCount += 1
-                    toastDismissTask?.cancel()
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showToast = true }
-                    toastDismissTask = Task { @MainActor in
-                        try? await Task.sleep(for: .seconds(2.5))
-                        guard !Task.isCancelled else { return }
-                        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showToast = false }
-                    }
                 }
             } else {
                 alertMessage = result.message ?? "An unknown error occurred."
@@ -406,6 +585,17 @@ struct QuickInjectView: View {
             stepManager.deduct(stepsToRemove: pendingSteps) { success, message in
                 handleResult(StepInjectionResult(success: success, message: message, warning: nil))
             }
+        }
+    }
+
+    private func presentToast(_ message: String) {
+        toastMessage = message
+        toastDismissTask?.cancel()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showToast = true }
+        toastDismissTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { showToast = false }
         }
     }
 }

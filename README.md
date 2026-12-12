@@ -9,7 +9,7 @@ Originally developed as a testing tool for location-based apps and a companion u
 ## Screenshots
 
 ### Quick Inject (Light & Dark Themes)
-Instantly add or safely deduct app-logged steps with live daily ceiling tracking, preset cards, custom inputs, and Shortcuts / Siri / Control Center integration via App Intents.
+Instantly add or safely deduct app-logged steps with live daily ceiling tracking, customizable Quick Presets (add, edit, delete, or reset), custom amounts, and Shortcuts / Siri / Control Center integration via App Intents.
 
 <p align="center">
   <img src="images/quick-light.png" width="250" alt="Quick Inject - Light Theme">
@@ -56,7 +56,7 @@ View Apple Health's deduplicated daily total alongside per-source breakdowns wit
 ├── GaitFit.xcodeproj/            # Xcode project (GaitFit, GaitFitWidget, GaitFitTests, GaitFitUITests)
 ├── GaitFit/
 │   ├── App/                      # GaitFitApp, NotificationDelegate
-│   ├── Core/                     # HealthStepStore, StepManager, StepInputValidator, AppSettings, WalkPresetStore, BackgroundAudioManager
+│   ├── Core/                     # HealthStepStore, StepManager, StepInputValidator, AppSettings, QuickPresetStore, WalkPresetStore, BackgroundAudioManager
 │   ├── Features/                 # Quick, AutoWalk, Stats, Settings, Root
 │   ├── Intents/                  # GaitFitIntents (App Intents & Shortcuts)
 │   ├── Shared/                   # WalkAttributes (shared with GaitFitWidget)
