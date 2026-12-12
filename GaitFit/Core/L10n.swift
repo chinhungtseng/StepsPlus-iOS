@@ -93,6 +93,18 @@ nonisolated enum L10nKey: CaseIterable, Sendable {
     case noStepDataToday
     case emptyStatsHint
     case appBadge
+    case activityTimeline
+    case chartHourly
+    case chartLastHour
+    case chartSevenDays
+    case cumulativePace
+    case estDistance
+    case estEnergy
+    case activeHours
+    case dailyLimitLine
+    case noActivityInRange
+    case tapBarToInspect
+    case allSources
 
     // Settings Page
     case settingsTitle
@@ -388,6 +400,51 @@ nonisolated enum L10n {
         case .traditionalChinese: return "佔所有紀錄來源 \(percent)%"
         case .japanese: return "記録ソース全体の \(percent)%"
         case .korean: return "전체 기록 소스의 \(percent)%"
+        }
+    }
+
+    static func peakCallout(timeLabel: String, steps: Int, language: AppLanguage) -> String {
+        let n = steps.formatted(.number)
+        switch language {
+        case .english: return "Peak \(timeLabel) · \(n) steps"
+        case .traditionalChinese: return "尖峰 \(timeLabel) · \(n) 步"
+        case .japanese: return "ピーク \(timeLabel) · \(n) 歩"
+        case .korean: return "피크 \(timeLabel) · \(n) 걸음"
+        }
+    }
+
+    static func weeklyAverageCallout(_ steps: Int, language: AppLanguage) -> String {
+        let n = steps.formatted(.number)
+        switch language {
+        case .english: return "7-day avg · \(n) steps"
+        case .traditionalChinese: return "7 日平均 · \(n) 步"
+        case .japanese: return "7日平均 · \(n) 歩"
+        case .korean: return "7일 평균 · \(n) 걸음"
+        }
+    }
+
+    static func activeHoursValue(_ count: Int, language: AppLanguage) -> String {
+        switch language {
+        case .english: return "\(count)h"
+        case .traditionalChinese: return "\(count) 小時"
+        case .japanese: return "\(count)時間"
+        case .korean: return "\(count)시간"
+        }
+    }
+
+    static func distanceKm(_ km: Double, language: AppLanguage) -> String {
+        let formatted = km.formatted(.number.precision(.fractionLength(1)))
+        switch language {
+        case .english, .japanese, .korean: return "\(formatted) km"
+        case .traditionalChinese: return "\(formatted) 公里"
+        }
+    }
+
+    static func caloriesKcal(_ kcal: Int, language: AppLanguage) -> String {
+        let formatted = kcal.formatted(.number)
+        switch language {
+        case .english, .japanese, .korean: return "\(formatted) kcal"
+        case .traditionalChinese: return "\(formatted) 大卡"
         }
     }
 
@@ -833,6 +890,40 @@ nonisolated enum L10n {
             )
         case .appBadge:
             return Entry(en: "App", zhHant: "本 App", ja: "アプリ", ko: "앱")
+        case .activityTimeline:
+            return Entry(en: "Activity Timeline", zhHant: "步數時間軸", ja: "歩数タイムライン", ko: "활동 타임라인")
+        case .chartHourly:
+            return Entry(en: "Hours", zhHant: "小時", ja: "時間別", ko: "시간별")
+        case .chartLastHour:
+            return Entry(en: "60 Min", zhHant: "近 60 分", ja: "直近60分", ko: "최근 60분")
+        case .chartSevenDays:
+            return Entry(en: "7 Days", zhHant: "近 7 天", ja: "7日間", ko: "7일")
+        case .cumulativePace:
+            return Entry(en: "Cumulative Today", zhHant: "今日累積曲線", ja: "今日の累積推移", ko: "오늘 누적 추이")
+        case .estDistance:
+            return Entry(en: "Distance", zhHant: "預估距離", ja: "推定距離", ko: "예상 거리")
+        case .estEnergy:
+            return Entry(en: "Energy", zhHant: "預估熱量", ja: "消費目安", ko: "예상 열량")
+        case .activeHours:
+            return Entry(en: "Active", zhHant: "活躍時數", ja: "活動時間", ko: "활동 시간")
+        case .dailyLimitLine:
+            return Entry(en: "Limit", zhHant: "上限", ja: "上限", ko: "상한")
+        case .noActivityInRange:
+            return Entry(
+                en: "No activity in this window",
+                zhHant: "此時段尚無步數紀錄",
+                ja: "この期間の記録はありません",
+                ko: "이 기간에 기록된 활동이 없습니다"
+            )
+        case .tapBarToInspect:
+            return Entry(
+                en: "Tap or drag bars to inspect",
+                zhHant: "點擊或滑動長條查看明細",
+                ja: "バーをタップ・ドラッグして詳細表示",
+                ko: "막대를 탭하거나 드래그하여 확인"
+            )
+        case .allSources:
+            return Entry(en: "All Sources", zhHant: "全部來源", ja: "すべてのソース", ko: "전체 소스")
 
         case .settingsTitle:
             return Entry(en: "Settings", zhHant: "設定", ja: "設定", ko: "설정")

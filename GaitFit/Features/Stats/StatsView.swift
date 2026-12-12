@@ -7,10 +7,17 @@ struct StatsView: View {
     @AppStorage(AppSettingsKey.enableDailyLimit) private var enableDailyLimit = true
     @AppStorage(AppSettingsKey.dailyStepLimit) private var dailyStepLimit = AppSettingsBounds.defaultDailyStepLimit
 
-    @State private var totalSteps: Double = 0
-    @State private var sources: [StepSourceStat] = []
+    @State private var analytics: StepAnalyticsSnapshot = .empty
     @State private var hasLoadedOnce = false
     @State private var isRefreshing = false
+
+    private var totalSteps: Double {
+        analytics.todayStats.totalSteps
+    }
+
+    private var sources: [StepSourceStat] {
+        analytics.todayStats.sources
+    }
 
     private func isAppSource(_ sourceName: String) -> Bool {
         sourceName == Bundle.main.appName || sourceName == "GaitFit" || sourceName == "Steps+" || sourceName == "Step+"
@@ -101,157 +108,21 @@ struct StatsView: View {
                 } else {
                     ScrollView(showsIndicators: false) {
                         VStack(alignment: .leading, spacing: 22) {
-                            VStack(alignment: .leading, spacing: 16) {
-                                HStack(alignment: .center, spacing: 16) {
-                                    VStack(alignment: .leading, spacing: 8) {
-                                        SectionHeaderLabel(title: lang.str(.appleHealthTotal))
+                            heroTotalCard
 
-                                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                            Text(Int(totalSteps.rounded()).formatted(.number))
-                                                .font(.system(size: 44, weight: .bold, design: .rounded))
-                                                .monospacedDigit()
-                                                .contentTransition(.numericText())
-                                                .foregroundStyle(AppTheme.ink)
-                                                .accessibilityIdentifier("stats.totalSteps")
-                                            Text(lang.str(.stepsUnit))
-                                                .font(.system(size: 15, weight: .medium))
-                                                .foregroundStyle(AppTheme.mutedInk)
-                                        }
+                            StatsActivityBarChartCard(
+                                snapshot: analytics,
+                                enableDailyLimit: enableDailyLimit,
+                                dailyStepLimit: dailyStepLimit
+                            )
 
-                                        if enableDailyLimit {
-                                            let remaining = max(0, dailyStepLimit - Int(totalSteps.rounded()))
-                                            Text(
-                                                remaining > 0
-                                                    ? L10n.remainingBeforeLimit(remaining, language: lang)
-                                                    : lang.str(.dailyCeilingReached)
-                                            )
-                                            .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                                            .foregroundStyle(remaining > 0 ? AppTheme.mutedInk : AppTheme.warning)
-                                        }
-                                    }
+                            StatsCumulativeCurveCard(
+                                snapshot: analytics,
+                                enableDailyLimit: enableDailyLimit,
+                                dailyStepLimit: dailyStepLimit
+                            )
 
-                                    Spacer()
-
-                                    if enableDailyLimit {
-                                        ZStack {
-                                            Circle()
-                                                .stroke(AppTheme.subtleFill, lineWidth: 7)
-                                                .frame(width: 68, height: 68)
-                                            Circle()
-                                                .trim(from: 0, to: CGFloat(dailyProgressRatio))
-                                                .stroke(
-                                                    dailyProgressRatio >= 0.95
-                                                        ? LinearGradient(
-                                                            colors: [AppTheme.warning, AppTheme.destructive],
-                                                            startPoint: .topLeading,
-                                                            endPoint: .bottomTrailing
-                                                        )
-                                                        : AppTheme.accentGradient,
-                                                    style: StrokeStyle(lineWidth: 7, lineCap: .round)
-                                                )
-                                                .frame(width: 68, height: 68)
-                                                .rotationEffect(.degrees(-90))
-                                                .animation(
-                                                    .spring(response: 0.5, dampingFraction: 0.8),
-                                                    value: dailyProgressRatio)
-
-                                            Text("\(Int((dailyProgressRatio * 100).rounded()))%")
-                                                .font(.system(size: 14, weight: .bold, design: .rounded))
-                                                .monospacedDigit()
-                                                .foregroundStyle(AppTheme.ink)
-                                        }
-                                    }
-                                }
-
-                                if enableDailyLimit {
-                                    MinimalProgressBar(
-                                        progress: dailyProgressRatio,
-                                        tint: dailyProgressRatio >= 0.95 ? AppTheme.warning : AppTheme.accent,
-                                        secondaryTint: dailyProgressRatio >= 0.95
-                                            ? AppTheme.destructive
-                                            : AppTheme.accentSecondary,
-                                        height: 6
-                                    )
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .fancyCard(cornerRadius: 24, padding: 22)
-
-                            VStack(alignment: .leading, spacing: 12) {
-                                SectionHeaderLabel(title: lang.str(.dataSources))
-
-                                VStack(alignment: .leading, spacing: 18) {
-                                    if sources.isEmpty {
-                                        VStack(spacing: 10) {
-                                            IconBadge(systemName: "figure.walk", tint: AppTheme.mutedInk, size: 46)
-                                            Text(lang.str(.noStepDataToday))
-                                                .font(.system(size: 15, weight: .semibold))
-                                                .foregroundStyle(AppTheme.ink)
-                                                .accessibilityIdentifier("stats.emptyState")
-                                            Text(lang.str(.emptyStatsHint))
-                                                .font(.system(size: 13))
-                                                .foregroundStyle(AppTheme.mutedInk)
-                                        }
-                                        .frame(maxWidth: .infinity)
-                                        .padding(.vertical, 24)
-                                    } else {
-                                        ForEach(sources) { source in
-                                            let barRatio = min(1.0, max(0.0, source.steps / maxSourceSteps))
-                                            let sharePct = Int(((source.steps / totalSourceSum) * 100).rounded())
-                                            let isCurrent = isAppSource(source.name)
-
-                                            VStack(spacing: 10) {
-                                                HStack(spacing: 10) {
-                                                    IconBadge(
-                                                        systemName: iconForSource(source.name),
-                                                        tint: isCurrent ? AppTheme.accent : AppTheme.mutedInk,
-                                                        size: 32
-                                                    )
-
-                                                    VStack(alignment: .leading, spacing: 2) {
-                                                        HStack(spacing: 6) {
-                                                            Text(source.name)
-                                                                .font(.system(size: 15, weight: .semibold))
-                                                                .foregroundStyle(AppTheme.ink)
-
-                                                            if isCurrent {
-                                                                Text(lang.str(.appBadge))
-                                                                    .font(.system(size: 10, weight: .bold))
-                                                                    .foregroundStyle(AppTheme.accent)
-                                                                    .padding(.horizontal, 7)
-                                                                    .padding(.vertical, 2)
-                                                                    .background(
-                                                                        Capsule().fill(AppTheme.accent.opacity(0.14)))
-                                                            }
-                                                        }
-                                                        Text(L10n.shareOfLoggedSources(sharePct, language: lang))
-                                                            .font(.system(size: 11.5, weight: .medium))
-                                                            .foregroundStyle(AppTheme.mutedInk)
-                                                    }
-
-                                                    Spacer()
-
-                                                    Text(Int(source.steps.rounded()).formatted(.number))
-                                                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                                                        .monospacedDigit()
-                                                        .foregroundStyle(AppTheme.ink)
-                                                }
-
-                                                MinimalProgressBar(
-                                                    progress: barRatio,
-                                                    tint: isCurrent ? AppTheme.accent : AppTheme.ink.opacity(0.35),
-                                                    secondaryTint: isCurrent
-                                                        ? AppTheme.accentSecondary
-                                                        : AppTheme.ink.opacity(0.20),
-                                                    height: 5
-                                                )
-                                            }
-                                            .accessibilityIdentifier("stats.source.\(source.name)")
-                                        }
-                                    }
-                                }
-                                .fancyCard(cornerRadius: 22, padding: 18)
-                            }
+                            dataSourcesSection
                         }
                         .padding(.horizontal, 20)
                         .padding(.bottom, 40)
@@ -267,11 +138,227 @@ struct StatsView: View {
         }
     }
 
+    private var heroTotalCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .center, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionHeaderLabel(title: lang.str(.appleHealthTotal))
+
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(Int(totalSteps.rounded()).formatted(.number))
+                            .font(.system(size: 44, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .foregroundStyle(AppTheme.ink)
+                            .accessibilityIdentifier("stats.totalSteps")
+                        Text(lang.str(.stepsUnit))
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(AppTheme.mutedInk)
+                    }
+
+                    if enableDailyLimit {
+                        let remaining = max(0, dailyStepLimit - Int(totalSteps.rounded()))
+                        Text(
+                            remaining > 0
+                                ? L10n.remainingBeforeLimit(remaining, language: lang)
+                                : lang.str(.dailyCeilingReached)
+                        )
+                        .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                        .foregroundStyle(remaining > 0 ? AppTheme.mutedInk : AppTheme.warning)
+                    }
+                }
+
+                Spacer()
+
+                if enableDailyLimit {
+                    ZStack {
+                        Circle()
+                            .stroke(AppTheme.subtleFill, lineWidth: 7)
+                            .frame(width: 68, height: 68)
+                        Circle()
+                            .trim(from: 0, to: CGFloat(dailyProgressRatio))
+                            .stroke(
+                                dailyProgressRatio >= 0.95
+                                    ? LinearGradient(
+                                        colors: [AppTheme.warning, AppTheme.destructive],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                    : AppTheme.accentGradient,
+                                style: StrokeStyle(lineWidth: 7, lineCap: .round)
+                            )
+                            .frame(width: 68, height: 68)
+                            .rotationEffect(.degrees(-90))
+                            .animation(
+                                .spring(response: 0.5, dampingFraction: 0.8),
+                                value: dailyProgressRatio
+                            )
+
+                        Text("\(Int((dailyProgressRatio * 100).rounded()))%")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(AppTheme.ink)
+                    }
+                }
+            }
+
+            if enableDailyLimit {
+                MinimalProgressBar(
+                    progress: dailyProgressRatio,
+                    tint: dailyProgressRatio >= 0.95 ? AppTheme.warning : AppTheme.accent,
+                    secondaryTint: dailyProgressRatio >= 0.95
+                        ? AppTheme.destructive
+                        : AppTheme.accentSecondary,
+                    height: 6
+                )
+            }
+
+            Divider().overlay(AppTheme.hairline)
+
+            HStack(spacing: 10) {
+                insightMetricTile(
+                    icon: "figure.walk",
+                    tint: AppTheme.accent,
+                    label: lang.str(.estDistance),
+                    value: L10n.distanceKm(analytics.todayEstimatedDistanceKm, language: lang),
+                    identifier: "stats.kpi.distance"
+                )
+                insightMetricTile(
+                    icon: "flame.fill",
+                    tint: AppTheme.warning,
+                    label: lang.str(.estEnergy),
+                    value: L10n.caloriesKcal(analytics.todayEstimatedCalories, language: lang),
+                    identifier: "stats.kpi.energy"
+                )
+                insightMetricTile(
+                    icon: "clock.fill",
+                    tint: AppTheme.accentSecondary,
+                    label: lang.str(.activeHours),
+                    value: L10n.activeHoursValue(analytics.activeHoursCount, language: lang),
+                    identifier: "stats.kpi.activeHours"
+                )
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fancyCard(cornerRadius: 24, padding: 20)
+    }
+
+    private func insightMetricTile(
+        icon: String,
+        tint: Color,
+        label: String,
+        value: String,
+        identifier: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(tint)
+                Text(label)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(AppTheme.mutedInk)
+                    .lineLimit(1)
+            }
+            Text(value)
+                .font(.system(size: 13.5, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(AppTheme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .accessibilityIdentifier(identifier)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(AppTheme.subtleFill)
+        )
+    }
+
+    private var dataSourcesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeaderLabel(title: lang.str(.dataSources))
+
+            VStack(alignment: .leading, spacing: 18) {
+                if sources.isEmpty {
+                    VStack(spacing: 10) {
+                        IconBadge(systemName: "figure.walk", tint: AppTheme.mutedInk, size: 46)
+                        Text(lang.str(.noStepDataToday))
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(AppTheme.ink)
+                            .accessibilityIdentifier("stats.emptyState")
+                        Text(lang.str(.emptyStatsHint))
+                            .font(.system(size: 13))
+                            .foregroundStyle(AppTheme.mutedInk)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+                } else {
+                    ForEach(sources) { source in
+                        let barRatio = min(1.0, max(0.0, source.steps / maxSourceSteps))
+                        let sharePct = Int(((source.steps / totalSourceSum) * 100).rounded())
+                        let isCurrent = isAppSource(source.name)
+                        let sourceTint = StatsSourcePalette.color(for: source.name, appName: Bundle.main.appName)
+
+                        VStack(spacing: 10) {
+                            HStack(spacing: 10) {
+                                IconBadge(
+                                    systemName: iconForSource(source.name),
+                                    tint: sourceTint,
+                                    size: 32
+                                )
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(source.name)
+                                            .font(.system(size: 15, weight: .semibold))
+                                            .foregroundStyle(AppTheme.ink)
+
+                                        if isCurrent {
+                                            Text(lang.str(.appBadge))
+                                                .font(.system(size: 10, weight: .bold))
+                                                .foregroundStyle(AppTheme.accent)
+                                                .padding(.horizontal, 7)
+                                                .padding(.vertical, 2)
+                                                .background(
+                                                    Capsule().fill(AppTheme.accent.opacity(0.14)))
+                                        }
+                                    }
+                                    Text(L10n.shareOfLoggedSources(sharePct, language: lang))
+                                        .font(.system(size: 11.5, weight: .medium))
+                                        .foregroundStyle(AppTheme.mutedInk)
+                                }
+
+                                Spacer()
+
+                                Text(Int(source.steps.rounded()).formatted(.number))
+                                    .font(.system(size: 16, weight: .bold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(AppTheme.ink)
+                            }
+
+                            MinimalProgressBar(
+                                progress: barRatio,
+                                tint: sourceTint,
+                                secondaryTint: isCurrent
+                                    ? AppTheme.accentSecondary
+                                    : sourceTint.opacity(0.65),
+                                height: 5
+                            )
+                        }
+                        .accessibilityIdentifier("stats.source.\(source.name)")
+                    }
+                }
+            }
+            .fancyCard(cornerRadius: 22, padding: 18)
+        }
+    }
+
     private func loadStatistics() async {
         isRefreshing = true
-        let stats = await stepManager.fetchTodayStepStats()
-        totalSteps = stats.totalSteps
-        sources = stats.sources
+        analytics = await stepManager.fetchStepAnalytics()
         hasLoadedOnce = true
         isRefreshing = false
     }

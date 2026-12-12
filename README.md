@@ -25,7 +25,7 @@ Simulate gradual background movement over time with a precision 48-tick chronogr
 </p>
 
 ### Daily Statistics & Settings
-View Apple Health's deduplicated daily total alongside per-source breakdowns with pull-to-refresh. Configure Light/Dark appearance, custom daily step limits (1,000–500,000), approach warnings, and Live Activity refresh intervals.
+View Apple Health's deduplicated daily total alongside interactive **Swift Charts** (**Hours**, **60 Min**, and **7 Days** stacked bar charts categorized by data source with interactive filter pills and tap/scrub breakdown, plus a **Cumulative Today** area curve), distance/energy/active-hour insights, and color-matched per-source breakdowns with pull-to-refresh. Configure Light/Dark appearance, language (**English / 繁體中文 / 日本語 / 한국어**), custom daily & single-injection limits, approach warnings, and Live Activity refresh intervals.
 
 <p align="center">
   <img src="images/stats-light.png" width="250" alt="Daily Statistics">
@@ -43,7 +43,7 @@ View Apple Health's deduplicated daily total alongside per-source breakdowns wit
 * **Humanized Pace:** Optional ±15% randomized variance per 10-second batch to mimic natural movement while reconciling to the exact target total. Can be toggled live mid-walk.
 * **Exact Deduction:** Queries past HealthKit records created by GaitFit with bounded initial queries, removes them safely, and re-saves any excess remainder so deducting e.g. 100 steps from a 10,000-step entry leaves 9,900 intact.
 * **Safety Safeguards & Input Hardening:** Adjustable single-injection cap (default 50,000, configurable 1,000–500,000 from Quick or Settings), strict `StepInputValidator` checks (rejecting `NaN`, infinity, negative values, and overflow), SQLite-aggregated `HKStatisticsQuery` daily maximum enforcement (with locked-screen fallback caching), bounds-clamped settings, and customizable approach warnings (50–95%).
-* **Deduplicated Daily Statistics:** Displays Apple Health's exact deduplicated daily step total alongside per-source breakdowns (iPhone, Apple Watch, GaitFit) with pull-to-refresh.
+* **Deduplicated Daily Statistics & Interactive Charts:** Displays Apple Health's exact deduplicated daily step total, estimated distance/energy/active hours, interactive Swift Charts (**Hours**, **60 Min** in 5-minute buckets, and **7 Days** with daily limit reference line) stacked & categorized by data source with interactive source filter chips, a **Cumulative Today** pace curve, and color-matched per-source breakdowns with pull-to-refresh.
 * **App Intents & Shortcuts:** Native `QuickInjectIntent` ("Inject steps in GaitFit") with confirmation prompts and full safeguard enforcement for Siri, Shortcuts, Control Center, and the Action Button.
 * **Zero Third-Party Dependencies & Privacy-Safe Logging:** 100% native Apple frameworks, Swift 6 strict concurrency, and `OSLog` structured logging with zero unredacted `print()` output.
 

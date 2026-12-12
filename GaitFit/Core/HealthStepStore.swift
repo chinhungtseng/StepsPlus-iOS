@@ -1,18 +1,18 @@
 import Foundation
 import HealthKit
 
-struct StepSourceStat: Identifiable, Hashable, Sendable {
+nonisolated struct StepSourceStat: Identifiable, Hashable, Sendable {
     var id: String { name }
     let name: String
     let steps: Double
 }
 
-struct TodayStepStats: Equatable, Sendable {
+nonisolated struct TodayStepStats: Equatable, Sendable {
     let totalSteps: Double
     let sources: [StepSourceStat]
 }
 
-struct DeductOutcome: Equatable, Sendable {
+nonisolated struct DeductOutcome: Equatable, Sendable {
     let success: Bool
     let actualDeducted: Double
     let message: String
@@ -40,6 +40,10 @@ protocol HealthStepStore: AnyObject {
 
     func fetchTodayStepStats(
         completion: @escaping @MainActor (TodayStepStats) -> Void
+    )
+
+    func fetchStepAnalytics(
+        completion: @escaping @MainActor (StepAnalyticsSnapshot) -> Void
     )
 }
 
@@ -398,6 +402,133 @@ final class LiveHealthStepStore: HealthStepStore {
             self.healthStore.execute(query)
         }
     }
+
+    func fetchStepAnalytics(
+        completion: @escaping @MainActor (StepAnalyticsSnapshot) -> Void
+    ) {
+        guard isAvailable,
+            let stepType = HKQuantityType.quantityType(forIdentifier: .stepCount)
+        else {
+            completion(.empty)
+            return
+        }
+
+        ensureAuthorization(write: false, stepType: stepType) { authorized, _ in
+            guard authorized else {
+                completion(.empty)
+                return
+            }
+
+            Task { @MainActor in
+                let now = Date()
+                let calendar = Calendar.current
+                let hourWin = StepAnalyticsBuilder.hourlyWindow(now: now, calendar: calendar)
+                let minWin = StepAnalyticsBuilder.recentFiveMinuteWindow(now: now, calendar: calendar)
+                let weekWin = StepAnalyticsBuilder.sevenDayWindow(now: now, calendar: calendar)
+
+                async let todayStats = self.fetchTodayStepStatsAsync()
+                async let hourly = self.fetchCollectionBuckets(
+                    stepType: stepType,
+                    start: hourWin.start,
+                    lastBucketStart: hourWin.lastBucketStart,
+                    end: hourWin.end,
+                    interval: DateComponents(hour: 1)
+                )
+                async let recentMinutes = self.fetchCollectionBuckets(
+                    stepType: stepType,
+                    start: minWin.start,
+                    lastBucketStart: minWin.lastBucketStart,
+                    end: minWin.end,
+                    interval: DateComponents(minute: 5)
+                )
+                async let weekly = self.fetchCollectionBuckets(
+                    stepType: stepType,
+                    start: weekWin.start,
+                    lastBucketStart: weekWin.lastBucketStart,
+                    end: weekWin.end,
+                    interval: DateComponents(day: 1)
+                )
+
+                let snapshot = await StepAnalyticsSnapshot(
+                    todayStats: todayStats,
+                    hourlyBuckets: hourly,
+                    recentMinuteBuckets: recentMinutes,
+                    weeklyBuckets: weekly
+                )
+                completion(snapshot)
+            }
+        }
+    }
+
+    private func fetchTodayStepStatsAsync() async -> TodayStepStats {
+        await withCheckedContinuation { continuation in
+            fetchTodayStepStats { stats in
+                continuation.resume(returning: stats)
+            }
+        }
+    }
+
+    private func fetchCollectionBuckets(
+        stepType: HKQuantityType,
+        start: Date,
+        lastBucketStart: Date,
+        end: Date,
+        interval: DateComponents
+    ) async -> [StepTimeBucket] {
+        await withCheckedContinuation { continuation in
+            let predicate = HKQuery.predicateForSamples(
+                withStart: start,
+                end: end,
+                options: .strictStartDate
+            )
+            let query = HKStatisticsCollectionQuery(
+                quantityType: stepType,
+                quantitySamplePredicate: predicate,
+                options: [.cumulativeSum, .separateBySource],
+                anchorDate: start,
+                intervalComponents: interval
+            )
+            query.initialResultsHandler = { _, collection, error in
+                var buckets: [StepTimeBucket] = []
+                if error == nil, let collection {
+                    collection.enumerateStatistics(from: start, to: lastBucketStart) { statistics, _ in
+                        let value = statistics.sumQuantity()?.doubleValue(for: .count()) ?? 0
+                        var bySource: [String: Double] = [:]
+                        if let sources = statistics.sources {
+                            for source in sources {
+                                if let qty = statistics.sumQuantity(for: source) {
+                                    let srcValue = qty.doubleValue(for: .count())
+                                    if srcValue > 0 {
+                                        bySource[source.name, default: 0] += srcValue
+                                    }
+                                }
+                            }
+                        }
+                        let slices =
+                            bySource
+                            .map { StepSourceSlice(sourceName: $0.key, steps: $0.value) }
+                            .sorted { lhs, rhs in
+                                if lhs.steps == rhs.steps {
+                                    return lhs.sourceName < rhs.sourceName
+                                }
+                                return lhs.steps > rhs.steps
+                            }
+                        buckets.append(
+                            StepTimeBucket(
+                                date: statistics.startDate,
+                                steps: value,
+                                sourceBreakdown: slices
+                            )
+                        )
+                    }
+                }
+                Task { @MainActor in
+                    continuation.resume(returning: buckets)
+                }
+            }
+            self.healthStore.execute(query)
+        }
+    }
 }
 
 #if DEBUG
@@ -405,11 +536,18 @@ final class LiveHealthStepStore: HealthStepStore {
     @MainActor
     final class InMemoryHealthStepStore: HealthStepStore {
         var isAvailable: Bool = true
-        private var entries: [Double] = []
+        private var entries: [TimestampedStepEntry] = []
         private let appSourceName: String
 
-        init(initialEntries: [Double] = [], appSourceName: String = "GaitFit") {
-            self.entries = initialEntries
+        init(
+            initialEntries: [Double] = [],
+            externalEntries: [TimestampedStepEntry] = [],
+            appSourceName: String = "GaitFit",
+            now: Date = Date()
+        ) {
+            self.entries =
+                initialEntries.map { TimestampedStepEntry(date: now, steps: $0, sourceName: appSourceName) }
+                + externalEntries
             self.appSourceName = appSourceName
         }
 
@@ -419,7 +557,7 @@ final class LiveHealthStepStore: HealthStepStore {
             _ steps: Double,
             completion: @escaping @MainActor (Bool, String) -> Void
         ) {
-            entries.append(steps)
+            entries.append(TimestampedStepEntry(date: Date(), steps: steps, sourceName: appSourceName))
             completion(true, L10n.stepsAdded(Int(steps.rounded())))
         }
 
@@ -427,7 +565,8 @@ final class LiveHealthStepStore: HealthStepStore {
             _ stepsToRemove: Double,
             completion: @escaping @MainActor (DeductOutcome) -> Void
         ) {
-            guard !entries.isEmpty else {
+            let hasAppEntries = entries.contains { $0.sourceName == appSourceName }
+            guard hasAppEntries else {
                 completion(
                     DeductOutcome(
                         success: false,
@@ -439,13 +578,20 @@ final class LiveHealthStepStore: HealthStepStore {
             }
 
             var removed: Double = 0
-            while !entries.isEmpty && removed < stepsToRemove {
-                removed += entries.removeLast()
+            var lastDate = Date()
+            while removed < stepsToRemove,
+                let lastIndex = entries.lastIndex(where: { $0.sourceName == appSourceName })
+            {
+                let popped = entries.remove(at: lastIndex)
+                removed += popped.steps
+                lastDate = popped.date
             }
 
             let excess = removed - stepsToRemove
             if excess > 0.5 {
-                entries.append(excess.rounded())
+                entries.append(
+                    TimestampedStepEntry(date: lastDate, steps: excess.rounded(), sourceName: appSourceName)
+                )
                 completion(
                     DeductOutcome(
                         success: true,
@@ -468,15 +614,44 @@ final class LiveHealthStepStore: HealthStepStore {
             requestWritePermission: Bool,
             completion: @escaping @MainActor (_ total: Double, _ succeeded: Bool) -> Void
         ) {
-            completion(entries.reduce(0, +), true)
+            let todayStart = Calendar.current.startOfDay(for: Date())
+            let total = entries.filter { $0.date >= todayStart }.reduce(0) { $0 + $1.steps }
+            completion(total, true)
         }
 
         func fetchTodayStepStats(
             completion: @escaping @MainActor (TodayStepStats) -> Void
         ) {
-            let total = entries.reduce(0, +)
-            let sources = total > 0 ? [StepSourceStat(name: appSourceName, steps: total)] : []
+            let todayStart = Calendar.current.startOfDay(for: Date())
+            var bySource: [String: Double] = [:]
+            for entry in entries where entry.date >= todayStart {
+                bySource[entry.sourceName, default: 0] += entry.steps
+            }
+            let sources =
+                bySource
+                .filter { $0.value > 0 }
+                .map { StepSourceStat(name: $0.key, steps: $0.value) }
+                .sorted { $0.steps > $1.steps }
+            let total = sources.reduce(0) { $0 + $1.steps }
             completion(TodayStepStats(totalSteps: total, sources: sources))
+        }
+
+        func fetchStepAnalytics(
+            completion: @escaping @MainActor (StepAnalyticsSnapshot) -> Void
+        ) {
+            let now = Date()
+            let calendar = Calendar.current
+            let buckets = StepAnalyticsBuilder.buildBuckets(from: entries, now: now, calendar: calendar)
+            fetchTodayStepStats { stats in
+                completion(
+                    StepAnalyticsSnapshot(
+                        todayStats: stats,
+                        hourlyBuckets: buckets.hourly,
+                        recentMinuteBuckets: buckets.recentMinutes,
+                        weeklyBuckets: buckets.weekly
+                    )
+                )
+            }
         }
     }
 #endif

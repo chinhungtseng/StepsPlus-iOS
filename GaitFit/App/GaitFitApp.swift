@@ -50,8 +50,19 @@ struct GaitFitApp: App {
             QuickPresetStore.shared.resetForTesting()
 
             let initialSteps: [Double] = arguments.contains("--uitesting-seed-steps") ? [1_500] : []
+            var externalEntries: [TimestampedStepEntry] = []
+            if arguments.contains("--uitesting-seed-multisource") {
+                let now = Date()
+                externalEntries = [
+                    TimestampedStepEntry(date: now, steps: 800, sourceName: "iPhone"),
+                    TimestampedStepEntry(date: now, steps: 600, sourceName: "Apple Watch"),
+                ]
+            }
             StepManager.shared.configureForTesting(
-                store: InMemoryHealthStepStore(initialEntries: initialSteps)
+                store: InMemoryHealthStepStore(
+                    initialEntries: initialSteps,
+                    externalEntries: externalEntries
+                )
             )
             AutoWalkManager.shared.configureForUITesting()
         }
