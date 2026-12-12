@@ -290,6 +290,26 @@ final class StepManager {
         }
     }
 
+    func previewAppSteps(in range: StepEraseRange) async -> AppStepsRangePreview {
+        await withCheckedContinuation { continuation in
+            store.previewAppSteps(in: range) { preview in
+                continuation.resume(returning: preview)
+            }
+        }
+    }
+
+    func eraseAppSteps(in range: StepEraseRange) async -> EraseAppStepsOutcome {
+        let outcome: EraseAppStepsOutcome = await withCheckedContinuation { continuation in
+            store.eraseAppSteps(in: range) { result in
+                continuation.resume(returning: result)
+            }
+        }
+        if outcome.success {
+            await refreshTodayTotalAsync()
+        }
+        return outcome
+    }
+
     private func updateCachedTodaySteps(_ total: Double, dayStart: Date) {
         cachedDayStart = dayStart
         todaySteps = max(0, total)

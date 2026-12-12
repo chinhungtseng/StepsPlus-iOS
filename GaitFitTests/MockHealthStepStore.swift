@@ -9,18 +9,21 @@ final class MockHealthStepStore: HealthStepStore {
     var saveFailureMessage: String = "Simulated HealthKit write failure."
     var shouldFailRead: Bool = false
     var entries: [Double] = []
-    var timestampedEntries: [TimestampedStepEntry] = []
+    var timestampedAppEntries: [TimestampedStepEntry] = []
     var externalSourceSteps: [String: Double] = [:]
+    var externalTimestampedEntries: [TimestampedStepEntry] = []
 
     private(set) var savedBatches: [Double] = []
     private(set) var savedChunks: [StepSampleChunk] = []
 
     init(
         initialEntries: [Double] = [],
-        timestampedEntries: [TimestampedStepEntry] = []
+        timestampedAppEntries: [TimestampedStepEntry] = [],
+        externalTimestampedEntries: [TimestampedStepEntry] = []
     ) {
         self.entries = initialEntries
-        self.timestampedEntries = timestampedEntries
+        self.timestampedAppEntries = timestampedAppEntries
+        self.externalTimestampedEntries = externalTimestampedEntries
     }
 
     nonisolated deinit {}
@@ -52,7 +55,7 @@ final class MockHealthStepStore: HealthStepStore {
             entries.append(steps)
         } else {
             for chunk in chunks {
-                timestampedEntries.append(
+                timestampedAppEntries.append(
                     TimestampedStepEntry(date: chunk.end, steps: chunk.steps, sourceName: "GaitFit"))
             }
         }
@@ -123,18 +126,25 @@ final class MockHealthStepStore: HealthStepStore {
         }
         let calendar = Calendar.current
         if calendar.isDateInToday(day) {
+            let todayStart = calendar.startOfDay(for: Date())
             let appTotal =
                 entries.reduce(0, +)
-                + timestampedEntries.filter { calendar.isDateInToday($0.date) }.reduce(0) { $0 + $1.steps }
-            let externalTotal = externalSourceSteps.values.reduce(0, +)
+                + timestampedAppEntries.filter { $0.date >= todayStart }.reduce(0) { $0 + $1.steps }
+            let externalTotal =
+                externalSourceSteps.values.reduce(0, +)
+                + externalTimestampedEntries.filter { $0.date >= todayStart }.reduce(0) { $0 + $1.steps }
             completion(appTotal + externalTotal, true)
         } else {
             let dayStart = calendar.startOfDay(for: day)
             let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(86_400)
-            let total = timestampedEntries.filter { $0.date >= dayStart && $0.date < dayEnd }.reduce(0) {
+            let appTotal = timestampedAppEntries.filter { $0.date >= dayStart && $0.date < dayEnd }.reduce(0) {
                 $0 + $1.steps
             }
-            completion(total, true)
+            let externalTotal = externalTimestampedEntries.filter { $0.date >= dayStart && $0.date < dayEnd }.reduce(0)
+            {
+                $0 + $1.steps
+            }
+            completion(appTotal + externalTotal, true)
         }
     }
 
@@ -145,8 +155,14 @@ final class MockHealthStepStore: HealthStepStore {
             completion(TodayStepStats(totalSteps: 0, sources: []))
             return
         }
-        let appTotal = entries.reduce(0, +)
+        let todayStart = Calendar.current.startOfDay(for: Date())
+        let appTotal =
+            entries.reduce(0, +)
+            + timestampedAppEntries.filter { $0.date >= todayStart }.reduce(0) { $0 + $1.steps }
         var allSources = externalSourceSteps
+        for ext in externalTimestampedEntries where ext.date >= todayStart {
+            allSources[ext.sourceName, default: 0] += ext.steps
+        }
         if appTotal > 0 {
             allSources["GaitFit"] = appTotal
         }
@@ -166,7 +182,10 @@ final class MockHealthStepStore: HealthStepStore {
             return
         }
         let now = Date()
-        var timestamped = entries.map { TimestampedStepEntry(date: now, steps: $0, sourceName: "GaitFit") }
+        var timestamped =
+            entries.map { TimestampedStepEntry(date: now, steps: $0, sourceName: "GaitFit") }
+            + timestampedAppEntries
+            + externalTimestampedEntries
         for (sourceName, steps) in externalSourceSteps where steps > 0 {
             timestamped.append(TimestampedStepEntry(date: now, steps: steps, sourceName: sourceName))
         }
@@ -181,5 +200,92 @@ final class MockHealthStepStore: HealthStepStore {
                 )
             )
         }
+    }
+
+    func previewAppSteps(
+        in range: StepEraseRange,
+        completion: @escaping @MainActor (AppStepsRangePreview) -> Void
+    ) {
+        guard isAvailable, !shouldFailRead else {
+            completion(AppStepsRangePreview(entryCount: 0, totalSteps: 0, errorMessage: "HealthKit is not available."))
+            return
+        }
+        guard range.isValid else {
+            completion(
+                AppStepsRangePreview(entryCount: 0, totalSteps: 0, errorMessage: L10n.string(.eraseInvalidRange)))
+            return
+        }
+
+        let now = Date()
+        let todayEntries: [TimestampedStepEntry] = entries.map {
+            TimestampedStepEntry(date: now, steps: $0, sourceName: "GaitFit")
+        }
+        let matching = (todayEntries + timestampedAppEntries).filter { range.contains($0.date) }
+        let total = matching.reduce(0) { $0 + $1.steps }
+        completion(AppStepsRangePreview(entryCount: matching.count, totalSteps: total, errorMessage: nil))
+    }
+
+    func eraseAppSteps(
+        in range: StepEraseRange,
+        completion: @escaping @MainActor (EraseAppStepsOutcome) -> Void
+    ) {
+        guard isAvailable else {
+            completion(
+                EraseAppStepsOutcome(
+                    success: false,
+                    deletedEntryCount: 0,
+                    deletedSteps: 0,
+                    message: "HealthKit is not available."
+                )
+            )
+            return
+        }
+        guard range.isValid else {
+            completion(
+                EraseAppStepsOutcome(
+                    success: false,
+                    deletedEntryCount: 0,
+                    deletedSteps: 0,
+                    message: L10n.string(.eraseInvalidRange)
+                )
+            )
+            return
+        }
+
+        let now = Date()
+        var deletedSteps: Double = 0
+        var deletedCount = 0
+
+        if range.contains(now) {
+            deletedCount += entries.count
+            deletedSteps += entries.reduce(0, +)
+            entries.removeAll()
+        }
+
+        let matchingHistorical = timestampedAppEntries.filter { range.contains($0.date) }
+        deletedCount += matchingHistorical.count
+        deletedSteps += matchingHistorical.reduce(0) { $0 + $1.steps }
+        timestampedAppEntries.removeAll { range.contains($0.date) }
+
+        guard deletedCount > 0 else {
+            completion(
+                EraseAppStepsOutcome(
+                    success: false,
+                    deletedEntryCount: 0,
+                    deletedSteps: 0,
+                    message: L10n.noAppEntriesInRange(appName: "GaitFit")
+                )
+            )
+            return
+        }
+
+        completion(
+            EraseAppStepsOutcome(
+                success: true,
+                deletedEntryCount: deletedCount,
+                deletedSteps: deletedSteps,
+                message: L10n.erasedStepsToast(steps: Int(deletedSteps.rounded()), entryCount: deletedCount)
+            )
+        )
     }
 }

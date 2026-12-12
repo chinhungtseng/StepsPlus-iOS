@@ -17,6 +17,10 @@ struct SettingsView: View {
     private var liveActivityInterval = AppSettingsBounds.defaultLiveActivityInterval
 
     @State private var activeLimitSheet: LimitSheetKind?
+    @State private var showEraseStepsSheet = false
+    @State private var showToast = false
+    @State private var toastMessage = ""
+    @State private var toastDismissTask: Task<Void, Never>?
 
     private enum LimitSheetKind: Identifiable {
         case daily
@@ -26,7 +30,7 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             AppTheme.canvas.ignoresSafeArea()
             AmbientHeaderGlow(tint: isDarkMode ? AppTheme.accentSecondary : AppTheme.accent)
 
@@ -251,6 +255,36 @@ struct SettingsView: View {
                         .fancyCard(cornerRadius: 20, padding: 16)
                     }
 
+                    // Data Management
+                    VStack(alignment: .leading, spacing: 10) {
+                        SectionHeaderLabel(title: lang.str(.dataManagement))
+
+                        Button {
+                            showEraseStepsSheet = true
+                        } label: {
+                            HStack(spacing: 12) {
+                                IconBadge(systemName: "trash.fill", tint: AppTheme.destructive)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(lang.str(.eraseAppStepsTitle))
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundStyle(AppTheme.ink)
+                                    Text(lang.str(.eraseAppStepsSubtitle))
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(AppTheme.mutedInk)
+                                        .multilineTextAlignment(.leading)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(AppTheme.mutedInk.opacity(0.7))
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .fancyCard(cornerRadius: 20, padding: 16)
+                        .accessibilityIdentifier("settings.eraseStepsButton")
+                    }
+
                     // About
                     VStack(alignment: .leading, spacing: 10) {
                         SectionHeaderLabel(title: lang.str(.about))
@@ -292,6 +326,20 @@ struct SettingsView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 40)
             }
+
+            if showToast {
+                FloatingToastPill(message: toastMessage)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .padding(.top, 12)
+                    .zIndex(1)
+            }
+        }
+        .sheet(isPresented: $showEraseStepsSheet) {
+            EraseAppStepsSheet(initialPreset: .today) { outcome in
+                presentToast(outcome.message)
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
         }
         .sheet(item: $activeLimitSheet) { kind in
             switch kind {
@@ -454,6 +502,21 @@ struct SettingsView: View {
                     .font(.system(size: 11.5))
                     .foregroundStyle(AppTheme.mutedInk)
                 Spacer()
+            }
+        }
+    }
+
+    private func presentToast(_ message: String) {
+        toastMessage = message
+        toastDismissTask?.cancel()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+            showToast = true
+        }
+        toastDismissTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3.0))
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                showToast = false
             }
         }
     }

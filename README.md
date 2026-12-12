@@ -42,7 +42,7 @@ View Apple Health's deduplicated daily total alongside interactive **Swift Chart
 * **Drift-Free Background Execution:** Wall-clock monotonic timer (`AutoWalkManager`) paired with a cached, standards-compliant 1-second silent PCM WAV audio engine (with `AVAudioSession` interruption recovery) keeps Auto Walk accurate even while the screen is locked.
 * **Live Activities & Dynamic Island:** Adaptive Light/Dark Lock Screen and Dynamic Island widget (`GaitFitLiveActivity`) with OS-driven native countdown timers (`Text(timerInterval:countsDown:)`), circular completion gauges, and user-configurable step sync intervals (1–60s) with `NSSupportsLiveActivitiesFrequentUpdates` enabled.
 * **Humanized Pace:** Optional ±15% randomized variance per 10-second batch to mimic natural movement while reconciling to the exact target total. Can be toggled live mid-walk.
-* **Exact Deduction:** Queries past HealthKit records created by GaitFit with bounded initial queries, removes them safely, and re-saves any excess remainder so deducting e.g. 100 steps from a 10,000-step entry leaves 9,900 intact.
+* **Exact Deduction & Date/Period History Erase:** Deduct exact recent GaitFit steps (preserving excess remainders), or open **Settings > Data Management > Erase GaitFit Steps** (also accessible from **Stats > Data Sources**) to preview and permanently delete GaitFit-created steps for any selected day or custom date/time period — while keeping iPhone and Apple Watch records completely untouched.
 * **Safety Safeguards & Input Hardening:** Adjustable single-injection cap (default 50,000, configurable 1,000–500,000 from Quick or Settings), strict `StepInputValidator` checks (rejecting `NaN`, infinity, negative values, and overflow), SQLite-aggregated `HKStatisticsQuery` daily maximum enforcement (with locked-screen fallback caching), bounds-clamped settings, and customizable approach warnings (50–95%).
 * **Deduplicated Daily Statistics & Interactive Charts:** Displays Apple Health's exact deduplicated daily step total, estimated distance/energy/active hours, interactive Swift Charts (**Hours**, **60 Min** in 5-minute buckets, and **7 Days** with daily limit reference line) stacked & categorized by data source with interactive source filter chips, a **Cumulative Today** pace curve, and color-matched per-source breakdowns with pull-to-refresh.
 * **Home Screen Quick Actions & Interactive Widget:**
@@ -60,7 +60,7 @@ View Apple Health's deduplicated daily total alongside interactive **Swift Chart
 ├── GaitFit.xcodeproj/            # Xcode project (GaitFit, GaitFitWidget, GaitFitTests, GaitFitUITests)
 ├── GaitFit/
 │   ├── App/                      # GaitFitApp, GaitFitAppDelegate, NotificationDelegate
-│   ├── Core/                     # HealthStepStore, StepManager, StepAnalytics, StepBackdateSpread, StepInputValidator, HomeQuickAction, AppSettings, AppLanguage, L10n, QuickPresetStore, WalkPresetStore, BackgroundAudioManager
+│   ├── Core/                     # HealthStepStore, StepManager, StepAnalytics, StepBackdateSpread, StepEraseRange, StepInputValidator, HomeQuickAction, AppSettings, AppLanguage, L10n, QuickPresetStore, WalkPresetStore, BackgroundAudioManager
 │   ├── Features/                 # Quick, AutoWalk, Stats, Settings, Root
 │   ├── Intents/                  # GaitFitIntents (App Intents & Shortcuts)
 │   ├── Shared/                   # WalkAttributes, QuickStepsWidgetSupport (shared with GaitFitWidget)

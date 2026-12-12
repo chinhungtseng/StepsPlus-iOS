@@ -159,6 +159,29 @@ nonisolated enum L10nKey: CaseIterable, Sendable {
     case quickSpreadNaturalWalkCaption
     case quickAutoResetToNow
     case errorFutureDate
+
+    // Data Management / Erase GaitFit Steps
+    case dataManagement
+    case eraseAppStepsTitle
+    case eraseAppStepsSubtitle
+    case eraseButtonShort
+    case eraseQuickPresets
+    case erasePresetToday
+    case erasePresetYesterday
+    case erasePresetLast7Days
+    case erasePresetLast30Days
+    case eraseModeSingleDay
+    case eraseModePeriod
+    case eraseSelectDay
+    case eraseFromLabel
+    case eraseToLabel
+    case eraseIncludeTime
+    case eraseScanningEntries
+    case eraseNoEntriesFound
+    case eraseScopeDisclaimer
+    case eraseConfirmTitle
+    case eraseConfirmAction
+    case eraseInvalidRange
 }
 
 nonisolated enum L10n {
@@ -207,6 +230,92 @@ nonisolated enum L10n {
         case .traditionalChinese: return "新增 \(n) 步"
         case .japanese: return "\(n) 歩を追加"
         case .korean: return "\(n) 걸음 추가"
+        }
+    }
+
+    static func eraseEntriesSummary(_ count: Int, appName: String, language: AppLanguage) -> String {
+        let n = count.formatted(.number)
+        switch language {
+        case .english:
+            return count == 1 ? "1 \(appName) entry" : "\(n) \(appName) entries"
+        case .traditionalChinese:
+            return "\(n) 筆 \(appName) 紀錄"
+        case .japanese:
+            return "\(appName) の記録 \(n) 件"
+        case .korean:
+            return "\(appName) 기록 \(n)건"
+        }
+    }
+
+    static func eraseStepsCTA(_ steps: Int, language: AppLanguage) -> String {
+        let n = steps.formatted(.number)
+        switch language {
+        case .english: return "Erase \(n) Steps"
+        case .traditionalChinese: return "清除 \(n) 步"
+        case .japanese: return "\(n) 歩を消去"
+        case .korean: return "\(n) 걸음 지우기"
+        }
+    }
+
+    static func eraseConfirmMessage(
+        steps: Int,
+        entryCount: Int,
+        appName: String,
+        language: AppLanguage
+    ) -> String {
+        let s = steps.formatted(.number)
+        let e = entryCount.formatted(.number)
+        switch language {
+        case .english:
+            let entryWord = entryCount == 1 ? "entry" : "entries"
+            return
+                "Permanently delete \(s) steps (\(e) \(appName) \(entryWord)) in the selected period? Steps from iPhone or Apple Watch will not be affected."
+        case .traditionalChinese:
+            return "確定要永久刪除所選期間內的 \(s) 步（共 \(e) 筆 \(appName) 紀錄）嗎？iPhone 與 Apple Watch 的步數不會受到影響。"
+        case .japanese:
+            return "選択した期間の \(s) 歩（\(appName) の記録 \(e) 件）を完全に削除しますか？iPhone や Apple Watch の歩数には影響しません。"
+        case .korean:
+            return "선택한 기간의 \(s) 걸음(\(appName) 기록 \(e)건)을 영구 삭제할까요? iPhone 및 Apple Watch 걸음 수는 영향을 받지 않습니다."
+        }
+    }
+
+    static func erasedStepsToast(
+        steps: Int,
+        entryCount: Int,
+        language: AppLanguage? = nil,
+        defaults: UserDefaults = .standard
+    ) -> String {
+        let lang = language ?? AppLanguage.current(from: defaults)
+        let s = steps.formatted(.number)
+        let e = entryCount.formatted(.number)
+        switch lang {
+        case .english:
+            let entryWord = entryCount == 1 ? "entry" : "entries"
+            return "Erased \(s) steps (\(e) \(entryWord))"
+        case .traditionalChinese:
+            return "已清除 \(s) 步（共 \(e) 筆紀錄）"
+        case .japanese:
+            return "\(s) 歩（\(e) 件）を消去しました"
+        case .korean:
+            return "\(s) 걸음(\(e)건)을 지웠습니다"
+        }
+    }
+
+    static func noAppEntriesInRange(
+        appName: String,
+        language: AppLanguage? = nil,
+        defaults: UserDefaults = .standard
+    ) -> String {
+        let lang = language ?? AppLanguage.current(from: defaults)
+        switch lang {
+        case .english:
+            return "No \(appName) step entries found in the selected period."
+        case .traditionalChinese:
+            return "在所選期間內找不到 \(appName) 建立的步數紀錄。"
+        case .japanese:
+            return "選択した期間に \(appName) の歩数記録は見つかりませんでした。"
+        case .korean:
+            return "선택한 기간에 \(appName) 걸음 기록이 없습니다."
         }
     }
 
@@ -1127,7 +1236,6 @@ nonisolated enum L10n {
                 ja: "ヘルスケアへの歩数の保存に失敗しました。",
                 ko: "Apple 건강에 걸음 수를 저장하지 못했습니다."
             )
-
         case .quickActionAddSubtitle:
             return Entry(
                 en: "Add immediately to Apple Health",
@@ -1218,6 +1326,154 @@ nonisolated enum L10n {
                 zhHant: "無法寫入未來的日期或時間。",
                 ja: "未来の日時は指定できません。",
                 ko: "미래 날짜와 시간은 선택할 수 없습니다."
+            )
+        case .dataManagement:
+            return Entry(
+                en: "Data Management",
+                zhHant: "資料管理",
+                ja: "データ管理",
+                ko: "데이터 관리"
+            )
+        case .eraseAppStepsTitle:
+            return Entry(
+                en: "Erase GaitFit Steps",
+                zhHant: "清除 GaitFit 步數紀錄",
+                ja: "GaitFit の歩数を消去",
+                ko: "GaitFit 걸음 기록 지우기"
+            )
+        case .eraseAppStepsSubtitle:
+            return Entry(
+                en: "Remove app-logged steps for a day or period",
+                zhHant: "刪除特定日期或區間內由本 App 建立的步數",
+                ja: "指定した日や期間のアプリ記録を削除",
+                ko: "특정 날짜나 기간의 앱 기록 걸음 수 삭제"
+            )
+        case .eraseButtonShort:
+            return Entry(
+                en: "Erase",
+                zhHant: "清除",
+                ja: "消去",
+                ko: "지우기"
+            )
+        case .eraseQuickPresets:
+            return Entry(
+                en: "Quick Select",
+                zhHant: "快速選取",
+                ja: "クイック選択",
+                ko: "빠른 선택"
+            )
+        case .erasePresetToday:
+            return Entry(
+                en: "Today",
+                zhHant: "今天",
+                ja: "今日",
+                ko: "오늘"
+            )
+        case .erasePresetYesterday:
+            return Entry(
+                en: "Yesterday",
+                zhHant: "昨天",
+                ja: "昨日",
+                ko: "어제"
+            )
+        case .erasePresetLast7Days:
+            return Entry(
+                en: "Last 7 Days",
+                zhHant: "過去 7 天",
+                ja: "過去7日間",
+                ko: "최근 7일"
+            )
+        case .erasePresetLast30Days:
+            return Entry(
+                en: "Last 30 Days",
+                zhHant: "過去 30 天",
+                ja: "過去30日間",
+                ko: "최근 30일"
+            )
+        case .eraseModeSingleDay:
+            return Entry(
+                en: "Single Day",
+                zhHant: "單一日期",
+                ja: "1日指定",
+                ko: "하루 선택"
+            )
+        case .eraseModePeriod:
+            return Entry(
+                en: "Period",
+                zhHant: "自訂區間",
+                ja: "期間指定",
+                ko: "기간 선택"
+            )
+        case .eraseSelectDay:
+            return Entry(
+                en: "Day",
+                zhHant: "日期",
+                ja: "日付",
+                ko: "날짜"
+            )
+        case .eraseFromLabel:
+            return Entry(
+                en: "From",
+                zhHant: "開始",
+                ja: "開始",
+                ko: "시작"
+            )
+        case .eraseToLabel:
+            return Entry(
+                en: "To",
+                zhHant: "結束",
+                ja: "終了",
+                ko: "종료"
+            )
+        case .eraseIncludeTime:
+            return Entry(
+                en: "Include Time",
+                zhHant: "指定時間",
+                ja: "時刻も指定",
+                ko: "시간 포함"
+            )
+        case .eraseScanningEntries:
+            return Entry(
+                en: "Scanning GaitFit entries…",
+                zhHant: "正在掃描 GaitFit 紀錄…",
+                ja: "GaitFit の記録を確認中…",
+                ko: "GaitFit 기록을 확인하는 중…"
+            )
+        case .eraseNoEntriesFound:
+            return Entry(
+                en: "No GaitFit steps in this range",
+                zhHant: "此區間內沒有 GaitFit 步數紀錄",
+                ja: "この期間に GaitFit の歩数はありません",
+                ko: "이 기간에 GaitFit 걸음 기록이 없습니다"
+            )
+        case .eraseScopeDisclaimer:
+            return Entry(
+                en:
+                    "Only steps created by GaitFit will be deleted. Steps from iPhone or Apple Watch are never affected.",
+                zhHant: "僅會刪除由 GaitFit 建立的步數紀錄，iPhone 或 Apple Watch 記錄的步數完全不受影響。",
+                ja: "GaitFit が作成した歩数のみが削除されます。iPhone や Apple Watch の歩数には一切影響しません。",
+                ko: "GaitFit에서 생성한 걸음 수만 삭제됩니다. iPhone 또는 Apple Watch의 걸음 수는 영향을 받지 않습니다."
+            )
+        case .eraseConfirmTitle:
+            return Entry(
+                en: "Erase GaitFit Steps?",
+                zhHant: "確定清除步數紀錄？",
+                ja: "歩数記録を消去しますか？",
+                ko: "걸음 기록을 지울까요?"
+            )
+        case .eraseConfirmAction:
+            return Entry(
+                en: "Erase Permanently",
+                zhHant: "永久清除",
+                ja: "完全に消去",
+                ko: "영구 삭제"
+            )
+        case .eraseInvalidRange:
+            return Entry(
+                en: "End time must be after start time.",
+                zhHant: "結束時間必須晚於開始時間。",
+                ja: "終了時刻は開始時刻より後に設定してください。",
+                ko: "종료 시간은 시작 시간보다 이후여야 합니다."
             )
         }
     }

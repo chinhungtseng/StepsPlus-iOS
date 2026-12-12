@@ -561,4 +561,78 @@ final class GaitFitUITests: XCTestCase {
         expectation(for: NSPredicate(format: "label CONTAINS %@", "When: Now"), evaluatedWith: whenPill)
         waitForExpectations(timeout: uiTimeout)
     }
+
+    @MainActor
+    func testEraseGaitFitStepsByDayFromSettingsAndStatsPreservesExternalSources() {
+        let app = launchApp(extraArguments: [
+            "--uitesting-seed-steps",
+            "--uitesting-seed-multisource",
+            "--uitesting-seed-yesterday",
+        ])
+
+        // 1. Open Erase GaitFit Steps from Settings -> Data Management and erase Yesterday (3,200 steps)
+        app.tabBars.buttons["Settings"].tap()
+        let eraseRow = app.buttons["settings.eraseStepsButton"]
+        XCTAssertTrue(eraseRow.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(eraseRow, in: app)
+        eraseRow.tap()
+
+        let yesterdayPreset = app.buttons["erase.preset.yesterday"]
+        XCTAssertTrue(yesterdayPreset.waitForExistence(timeout: uiTimeout))
+        yesterdayPreset.tap()
+
+        let previewSteps = app.staticTexts["erase.preview.steps"]
+        XCTAssertTrue(previewSteps.waitForExistence(timeout: uiTimeout))
+        expectation(for: NSPredicate(format: "label == %@", "3,200 steps"), evaluatedWith: previewSteps)
+        waitForExpectations(timeout: uiTimeout)
+
+        let confirmButton = app.buttons["erase.confirmButton"]
+        scrollToVisible(confirmButton, in: app)
+        confirmButton.tap()
+
+        let confirmAlert = app.alerts["Erase GaitFit Steps?"]
+        XCTAssertTrue(confirmAlert.waitForExistence(timeout: uiTimeout))
+        confirmAlert.buttons["Erase Permanently"].tap()
+
+        // Verify sheet dismisses and toast confirms 3,200 steps erased
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: confirmButton)
+        waitForExpectations(timeout: uiTimeout)
+        let toastText = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "3,200")).firstMatch
+        XCTAssertTrue(toastText.waitForExistence(timeout: uiTimeout))
+
+        // 2. Switch to Stats: Today total must still be 2,900 (1,500 GaitFit + 800 iPhone + 600 Apple Watch)
+        app.tabBars.buttons["Stats"].tap()
+        let statsTotal = app.staticTexts["stats.totalSteps"]
+        XCTAssertTrue(statsTotal.waitForExistence(timeout: uiTimeout))
+        expectation(for: NSPredicate(format: "label == %@", "2,900"), evaluatedWith: statsTotal)
+        waitForExpectations(timeout: uiTimeout)
+
+        // Open Erase shortcut from Stats -> By Source, erase Today's GaitFit steps (1,500)
+        let statsEraseButton = app.buttons["stats.eraseStepsButton"]
+        scrollToVisible(statsEraseButton, in: app, maxSwipes: 6)
+        XCTAssertTrue(statsEraseButton.waitForExistence(timeout: uiTimeout))
+        statsEraseButton.tap()
+
+        XCTAssertTrue(previewSteps.waitForExistence(timeout: uiTimeout))
+        expectation(for: NSPredicate(format: "label == %@", "1,500 steps"), evaluatedWith: previewSteps)
+        waitForExpectations(timeout: uiTimeout)
+
+        scrollToVisible(confirmButton, in: app)
+        confirmButton.tap()
+
+        XCTAssertTrue(confirmAlert.waitForExistence(timeout: uiTimeout))
+        confirmAlert.buttons["Erase Permanently"].tap()
+
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: confirmButton)
+        waitForExpectations(timeout: uiTimeout)
+
+        // Scroll back to top of Stats and verify external sources (800 iPhone + 600 Watch = 1,400) survived
+        var upAttempts = 0
+        while (!statsTotal.exists || !statsTotal.isHittable) && upAttempts < 6 {
+            app.swipeDown()
+            upAttempts += 1
+        }
+        expectation(for: NSPredicate(format: "label == %@", "1,400"), evaluatedWith: statsTotal)
+        waitForExpectations(timeout: uiTimeout)
+    }
 }

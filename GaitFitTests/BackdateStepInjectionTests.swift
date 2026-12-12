@@ -75,7 +75,7 @@ final class BackdateStepInjectionTests: XCTestCase {
         // Today is FULL (25,000), 3 days ago has 2,000, 5 days ago is nearly full (24,500)
         let store = MockHealthStepStore(
             initialEntries: [25_000],
-            timestampedEntries: [
+            timestampedAppEntries: [
                 TimestampedStepEntry(date: threeDaysAgo, steps: 2_000, sourceName: "GaitFit"),
                 TimestampedStepEntry(date: fiveDaysAgo, steps: 24_500, sourceName: "GaitFit"),
             ]

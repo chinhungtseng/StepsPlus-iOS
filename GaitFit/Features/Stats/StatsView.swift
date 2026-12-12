@@ -10,6 +10,10 @@ struct StatsView: View {
     @State private var analytics: StepAnalyticsSnapshot = .empty
     @State private var hasLoadedOnce = false
     @State private var isRefreshing = false
+    @State private var showEraseStepsSheet = false
+    @State private var showToast = false
+    @State private var toastMessage = ""
+    @State private var toastDismissTask: Task<Void, Never>?
 
     private var totalSteps: Double {
         analytics.todayStats.totalSteps
@@ -45,7 +49,7 @@ struct StatsView: View {
     }
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             AppTheme.canvas.ignoresSafeArea()
             AmbientHeaderGlow(tint: AppTheme.accent)
 
@@ -132,6 +136,21 @@ struct StatsView: View {
                     }
                 }
             }
+
+            if showToast {
+                FloatingToastPill(message: toastMessage)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .padding(.top, 12)
+                    .zIndex(1)
+            }
+        }
+        .sheet(isPresented: $showEraseStepsSheet) {
+            EraseAppStepsSheet(initialPreset: .today) { outcome in
+                presentToast(outcome.message)
+                Task { await loadStatistics() }
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
         }
         .task {
             await loadStatistics()
@@ -279,7 +298,26 @@ struct StatsView: View {
 
     private var dataSourcesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeaderLabel(title: lang.str(.dataSources))
+            HStack(spacing: 8) {
+                SectionHeaderLabel(title: lang.str(.dataSources))
+                Spacer()
+                Button {
+                    showEraseStepsSheet = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "trash")
+                            .font(.system(size: 10.5, weight: .bold))
+                        Text(lang.str(.eraseButtonShort))
+                            .font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundStyle(AppTheme.destructive)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(AppTheme.destructive.opacity(0.11)))
+                }
+                .buttonStyle(ScalePressButtonStyle())
+                .accessibilityIdentifier("stats.eraseStepsButton")
+            }
 
             VStack(alignment: .leading, spacing: 18) {
                 if sources.isEmpty {
@@ -361,5 +399,20 @@ struct StatsView: View {
         analytics = await stepManager.fetchStepAnalytics()
         hasLoadedOnce = true
         isRefreshing = false
+    }
+
+    private func presentToast(_ message: String) {
+        toastMessage = message
+        toastDismissTask?.cancel()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+            showToast = true
+        }
+        toastDismissTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3.0))
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
+                showToast = false
+            }
+        }
     }
 }
