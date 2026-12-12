@@ -17,7 +17,6 @@ struct SettingsView: View {
     private var liveActivityInterval = AppSettingsBounds.defaultLiveActivityInterval
 
     @State private var activeLimitSheet: LimitSheetKind?
-    @Namespace private var languageNamespace
 
     private enum LimitSheetKind: Identifiable {
         case daily
@@ -34,24 +33,19 @@ struct SettingsView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(lang.t("Settings", zhHant: "設定"))
+                        Text(lang.str(.settingsTitle))
                             .font(.system(size: 32, weight: .bold, design: .rounded))
                             .foregroundStyle(AppTheme.ink)
                             .accessibilityIdentifier("settings.title")
-                        Text(
-                            lang.t(
-                                "Theme, language, safeguards, and Live Activity",
-                                zhHant: "外觀、語言、安全防護與即時動態"
-                            )
-                        )
-                        .font(.system(size: 14))
-                        .foregroundStyle(AppTheme.mutedInk)
+                        Text(lang.str(.settingsSubtitle))
+                            .font(.system(size: 14))
+                            .foregroundStyle(AppTheme.mutedInk)
                     }
                     .padding(.top, 16)
 
                     // Appearance & Language
                     VStack(alignment: .leading, spacing: 10) {
-                        SectionHeaderLabel(title: lang.t("Appearance & Language", zhHant: "外觀與語言"))
+                        SectionHeaderLabel(title: lang.str(.appearanceAndLanguage))
 
                         VStack(spacing: 16) {
                             Toggle(isOn: $isDarkMode.animation(.easeInOut(duration: 0.25))) {
@@ -61,13 +55,13 @@ struct SettingsView: View {
                                         tint: isDarkMode ? AppTheme.warning : AppTheme.accent
                                     )
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(lang.t("Dark Theme", zhHant: "深色主題"))
+                                        Text(lang.str(.darkTheme))
                                             .font(.system(size: 15, weight: .semibold))
                                             .foregroundStyle(AppTheme.ink)
                                         Text(
                                             isDarkMode
-                                                ? lang.t("Obsidian dark surface active", zhHant: "目前已啟用深色曜石介面")
-                                                : lang.t("Pure white light theme active", zhHant: "目前已啟用純白淺色介面")
+                                                ? lang.str(.darkThemeActive)
+                                                : lang.str(.lightThemeActive)
                                         )
                                         .font(.system(size: 12))
                                         .foregroundStyle(AppTheme.mutedInk)
@@ -79,71 +73,55 @@ struct SettingsView: View {
 
                             Divider().overlay(AppTheme.hairline)
 
-                            VStack(alignment: .leading, spacing: 12) {
-                                HStack(spacing: 12) {
-                                    IconBadge(systemName: "globe", tint: AppTheme.accentSecondary)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(lang.t("Language", zhHant: "顯示語言"))
-                                            .font(.system(size: 15, weight: .semibold))
-                                            .foregroundStyle(AppTheme.ink)
-                                        Text(lang.t("Switches immediately without restart", zhHant: "即時切換介面語言，無須重啟"))
-                                            .font(.system(size: 12))
-                                            .foregroundStyle(AppTheme.mutedInk)
-                                    }
+                            HStack(spacing: 12) {
+                                IconBadge(systemName: "globe", tint: AppTheme.accentSecondary)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(lang.str(.language))
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundStyle(AppTheme.ink)
+                                    Text(lang.str(.languageSubtitle))
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(AppTheme.mutedInk)
                                 }
 
-                                HStack(spacing: 4) {
+                                Spacer()
+
+                                Menu {
                                     ForEach(AppLanguage.allCases) { option in
-                                        let isSelected = lang == option
                                         Button {
-                                            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
+                                            withAnimation(.easeInOut(duration: 0.2)) {
                                                 appLanguageCode = option.rawValue
                                             }
                                         } label: {
-                                            Text(option.displayName)
-                                                .font(.system(size: 13.5, weight: .semibold))
-                                                .foregroundStyle(isSelected ? AppTheme.ink : AppTheme.mutedInk)
-                                                .frame(maxWidth: .infinity)
-                                                .padding(.vertical, 9)
-                                                .background {
-                                                    if isSelected {
-                                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                            .fill(AppTheme.surface)
-                                                            .shadow(
-                                                                color: Color.black.opacity(0.08),
-                                                                radius: 6,
-                                                                x: 0,
-                                                                y: 2
-                                                            )
-                                                            .overlay(
-                                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                                                    .strokeBorder(
-                                                                        AppTheme.borderLeading,
-                                                                        lineWidth: 0.75
-                                                                    )
-                                                            )
-                                                            .matchedGeometryEffect(
-                                                                id: "LanguageThumb",
-                                                                in: languageNamespace
-                                                            )
-                                                    }
-                                                }
+                                            if lang == option {
+                                                Label(option.displayName, systemImage: "checkmark")
+                                            } else {
+                                                Text(option.displayName)
+                                            }
                                         }
-                                        .buttonStyle(.plain)
-                                        .accessibilityIdentifier(
-                                            option == .english ? "settings.language.en" : "settings.language.zhHant"
-                                        )
                                     }
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Text(lang.displayName)
+                                            .font(.system(size: 13.5, weight: .semibold))
+                                            .foregroundStyle(AppTheme.ink)
+                                            .lineLimit(1)
+                                        Image(systemName: "chevron.up.chevron.down")
+                                            .font(.system(size: 10.5, weight: .semibold))
+                                            .foregroundStyle(AppTheme.mutedInk)
+                                    }
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                            .fill(AppTheme.subtleFill)
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                            .strokeBorder(AppTheme.border, lineWidth: 1)
+                                    )
                                 }
-                                .padding(4)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(AppTheme.subtleFill)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .strokeBorder(AppTheme.border, lineWidth: 1)
-                                )
+                                .accessibilityIdentifier("settings.language.menu")
                             }
                         }
                         .fancyCard(cornerRadius: 20, padding: 16)
@@ -151,16 +129,16 @@ struct SettingsView: View {
 
                     // Safety Safeguards
                     VStack(alignment: .leading, spacing: 10) {
-                        SectionHeaderLabel(title: lang.t("Safety Safeguards", zhHant: "安全防護"))
+                        SectionHeaderLabel(title: lang.str(.safetySafeguards))
 
                         VStack(spacing: 16) {
                             Toggle(isOn: $enableDailyLimit.animation(.easeInOut(duration: 0.2))) {
                                 HStack(spacing: 12) {
                                     IconBadge(systemName: "shield.checkered", tint: AppTheme.accent)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(lang.t("Daily Maximum", zhHant: "每日步數上限"))
+                                        Text(lang.str(.dailyMaximum))
                                             .font(.system(size: 15, weight: .semibold))
-                                        Text(lang.t("Block injections above your daily cap", zhHant: "超過每日上限時阻擋寫入"))
+                                        Text(lang.str(.dailyMaximumSubtitle))
                                             .font(.system(size: 12))
                                             .foregroundStyle(AppTheme.mutedInk)
                                     }
@@ -173,11 +151,8 @@ struct SettingsView: View {
                                 Divider().overlay(AppTheme.hairline)
 
                                 adjustableLimitSection(
-                                    title: lang.t("Daily Step Limit", zhHant: "每日上限數值"),
-                                    subtitle: lang.t(
-                                        "Tap Custom to enter any daily cap (1,000–500,000)",
-                                        zhHant: "點擊「自訂」可輸入任意每日上限（1,000–500,000）"
-                                    ),
+                                    title: lang.str(.dailyStepLimit),
+                                    subtitle: lang.str(.dailyStepLimitSubtitle),
                                     value: $dailyStepLimit,
                                     fullRange: AppSettingsBounds.dailyStepLimitRange,
                                     sliderRange: AppSettingsBounds.dailyStepLimitSliderRange,
@@ -196,13 +171,11 @@ struct SettingsView: View {
                                             tint: AppTheme.warning
                                         )
                                         VStack(alignment: .leading, spacing: 2) {
-                                            Text(lang.t("Approach Warning", zhHant: "接近上限提醒"))
+                                            Text(lang.str(.approachWarning))
                                                 .font(.system(size: 15, weight: .semibold))
-                                            Text(
-                                                lang.t("Alert before reaching your daily limit", zhHant: "接近每日上限時跳出提示")
-                                            )
-                                            .font(.system(size: 12))
-                                            .foregroundStyle(AppTheme.mutedInk)
+                                            Text(lang.str(.approachWarningSubtitle))
+                                                .font(.system(size: 12))
+                                                .foregroundStyle(AppTheme.mutedInk)
                                         }
                                     }
                                 }
@@ -213,11 +186,8 @@ struct SettingsView: View {
                                     Divider().overlay(AppTheme.hairline)
 
                                     CleanStepperRow(
-                                        title: lang.t("Warning Threshold", zhHant: "提醒門檻"),
-                                        valueText: lang.t(
-                                            "\(thresholdPercentage)% of limit",
-                                            zhHant: "上限的 \(thresholdPercentage)%"
-                                        ),
+                                        title: lang.str(.warningThreshold),
+                                        valueText: L10n.percentOfLimit(thresholdPercentage, language: lang),
                                         accentColor: AppTheme.warning,
                                         value: $thresholdPercentage,
                                         range: AppSettingsBounds.thresholdPercentageRange,
@@ -230,11 +200,8 @@ struct SettingsView: View {
                             Divider().overlay(AppTheme.hairline)
 
                             adjustableLimitSection(
-                                title: lang.t("Single Injection Limit", zhHant: "單次寫入上限"),
-                                subtitle: lang.t(
-                                    "Maximum steps per Quick Inject or Shortcut (default 50,000)",
-                                    zhHant: "快速寫入與捷徑的單次最高步數（預設 50,000）"
-                                ),
+                                title: lang.str(.singleInjectionLimit),
+                                subtitle: lang.str(.singleLimitSubtitle),
                                 value: $maxSingleInjection,
                                 fullRange: AppSettingsBounds.maxSingleInjectionRange,
                                 sliderRange: AppSettingsBounds.maxSingleInjectionSliderRange,
@@ -249,23 +216,18 @@ struct SettingsView: View {
 
                     // Live Activity
                     VStack(alignment: .leading, spacing: 10) {
-                        SectionHeaderLabel(title: lang.t("Lock Screen & Dynamic Island", zhHant: "鎖定畫面與動態島"))
+                        SectionHeaderLabel(title: lang.str(.lockScreenAndIsland))
 
                         VStack(spacing: 16) {
                             Toggle(isOn: $enableLiveActivity.animation(.easeInOut(duration: 0.2))) {
                                 HStack(spacing: 12) {
                                     IconBadge(systemName: "sparkles.rectangle.stack.fill", tint: AppTheme.accent)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(lang.t("Live Activity", zhHant: "即時動態"))
+                                        Text(lang.str(.liveActivity))
                                             .font(.system(size: 15, weight: .semibold))
-                                        Text(
-                                            lang.t(
-                                                "Track active Auto Walk sessions on the Lock Screen",
-                                                zhHant: "在鎖定畫面即時追蹤進行中的自動步行"
-                                            )
-                                        )
-                                        .font(.system(size: 12))
-                                        .foregroundStyle(AppTheme.mutedInk)
+                                        Text(lang.str(.liveActivitySubtitle))
+                                            .font(.system(size: 12))
+                                            .foregroundStyle(AppTheme.mutedInk)
                                     }
                                 }
                             }
@@ -276,9 +238,8 @@ struct SettingsView: View {
                                 Divider().overlay(AppTheme.hairline)
 
                                 CleanStepperRow(
-                                    title: lang.t("Refresh Interval", zhHant: "更新頻率"),
-                                    valueText: lang.t(
-                                        "Every \(liveActivityInterval)s", zhHant: "每 \(liveActivityInterval) 秒"),
+                                    title: lang.str(.refreshInterval),
+                                    valueText: L10n.everySeconds(liveActivityInterval, language: lang),
                                     accentColor: AppTheme.accent,
                                     value: $liveActivityInterval,
                                     range: AppSettingsBounds.liveActivityIntervalRange,
@@ -292,13 +253,13 @@ struct SettingsView: View {
 
                     // About
                     VStack(alignment: .leading, spacing: 10) {
-                        SectionHeaderLabel(title: lang.t("About", zhHant: "關於"))
+                        SectionHeaderLabel(title: lang.str(.about))
 
                         VStack(spacing: 14) {
                             HStack {
                                 HStack(spacing: 10) {
                                     IconBadge(systemName: "figure.walk.circle.fill", tint: AppTheme.accent, size: 30)
-                                    Text(lang.t("App", zhHant: "應用程式"))
+                                    Text(lang.str(.appLabel))
                                         .font(.system(size: 15, weight: .medium))
                                         .foregroundStyle(AppTheme.ink)
                                 }
@@ -313,7 +274,7 @@ struct SettingsView: View {
                             HStack {
                                 HStack(spacing: 10) {
                                     IconBadge(systemName: "tag.fill", tint: AppTheme.mutedInk, size: 30)
-                                    Text(lang.t("Version", zhHant: "版本"))
+                                    Text(lang.str(.versionLabel))
                                         .font(.system(size: 15, weight: .medium))
                                         .foregroundStyle(AppTheme.ink)
                                 }
@@ -336,11 +297,11 @@ struct SettingsView: View {
             switch kind {
             case .daily:
                 CustomStepCapSheet(
-                    navigationTitle: lang.t("Daily Step Limit", zhHant: "每日步數上限"),
-                    headerLabel: lang.t("Custom Daily Maximum", zhHant: "自訂每日步數上限"),
+                    navigationTitle: lang.str(.dailyStepLimit),
+                    headerLabel: lang.str(.customDailyMaxHeader),
                     currentLimit: dailyStepLimit,
                     allowedRange: AppSettingsBounds.dailyStepLimitRange,
-                    saveButtonTitle: lang.t("Save Daily Limit", zhHant: "儲存每日上限"),
+                    saveButtonTitle: lang.str(.saveDailyLimit),
                     identifierPrefix: "settings.dailyLimit"
                 ) { updatedLimit in
                     dailyStepLimit = updatedLimit
@@ -349,11 +310,11 @@ struct SettingsView: View {
                 .presentationDragIndicator(.visible)
             case .single:
                 CustomStepCapSheet(
-                    navigationTitle: lang.t("Single Injection Limit", zhHant: "單次寫入上限"),
-                    headerLabel: lang.t("Custom Single-Injection Cap", zhHant: "自訂單次寫入上限"),
+                    navigationTitle: lang.str(.singleInjectionLimit),
+                    headerLabel: lang.str(.customSingleCapHeader),
                     currentLimit: maxSingleInjection,
                     allowedRange: AppSettingsBounds.maxSingleInjectionRange,
-                    saveButtonTitle: lang.t("Save Injection Limit", zhHant: "儲存單次上限"),
+                    saveButtonTitle: lang.str(.saveInjectionLimit),
                     identifierPrefix: "settings.singleLimit"
                 ) { updatedLimit in
                     maxSingleInjection = updatedLimit
@@ -388,10 +349,7 @@ struct SettingsView: View {
                 value.wrappedValue = min(fullRange.upperBound, max(fullRange.lowerBound, snapped))
             }
         )
-        let formattedValue = lang.t(
-            "\(value.wrappedValue.formatted(.number)) steps",
-            zhHant: "\(value.wrappedValue.formatted(.number)) 步"
-        )
+        let formattedValue = L10n.stepsCount(value.wrappedValue, language: lang)
 
         return VStack(spacing: 10) {
             HStack(spacing: 12) {
@@ -412,7 +370,7 @@ struct SettingsView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "pencil")
                                     .font(.system(size: 10, weight: .bold))
-                                Text(lang.t("Custom", zhHant: "自訂"))
+                                Text(lang.str(.custom))
                                     .font(.system(size: 11, weight: .semibold))
                             }
                             .foregroundStyle(AppTheme.accent)
@@ -424,7 +382,7 @@ struct SettingsView: View {
                             )
                         }
                         .buttonStyle(ScalePressButtonStyle())
-                        .accessibilityLabel(lang.t("Edit custom \(title)", zhHant: "編輯自訂\(title)"))
+                        .accessibilityLabel(L10n.editCustomLabel(title, language: lang))
                         .accessibilityIdentifier("\(identifierPrefix).editButton")
                     }
                 }
@@ -447,7 +405,7 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(value.wrappedValue <= fullRange.lowerBound)
-                    .accessibilityLabel(lang.t("Decrease \(title)", zhHant: "減少\(title)"))
+                    .accessibilityLabel(L10n.decreaseLabel(title, language: lang))
                     .accessibilityIdentifier("\(identifierPrefix).decrement")
 
                     Rectangle()
@@ -469,7 +427,7 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(value.wrappedValue >= fullRange.upperBound)
-                    .accessibilityLabel(lang.t("Increase \(title)", zhHant: "增加\(title)"))
+                    .accessibilityLabel(L10n.increaseLabel(title, language: lang))
                     .accessibilityIdentifier("\(identifierPrefix).increment")
                 }
                 .background(

@@ -184,15 +184,10 @@ final class StepManager {
 
             if newTotal > Double(settings.dailyStepLimit) {
                 let overage = Int((newTotal - Double(settings.dailyStepLimit)).rounded(.up))
-                let formattedOverage = overage.formatted(.number)
-                let lang = settings.appLanguage
                 completion(
                     StepInjectionResult(
                         success: false,
-                        message: lang.t(
-                            "Daily Limit Reached!\nThis injection exceeds your maximum by \(formattedOverage) steps.",
-                            zhHant: "已達每日步數上限！\n本次寫入將超出您的上限 \(formattedOverage) 步。"
-                        ),
+                        message: L10n.dailyLimitExceeded(overage: overage, language: settings.appLanguage),
                         warning: nil
                     )
                 )
@@ -205,12 +200,11 @@ final class StepManager {
                     Double(settings.dailyStepLimit)
                     * (Double(settings.thresholdPercentage) / 100.0)
                 if newTotal >= thresholdSteps && currentTotal < thresholdSteps {
-                    let currentFmt = Int(newTotal.rounded()).formatted(.number)
-                    let limitFmt = settings.dailyStepLimit.formatted(.number)
-                    let lang = settings.appLanguage
-                    warning = lang.t(
-                        "You have reached \(settings.thresholdPercentage)% of your daily limit (\(currentFmt) / \(limitFmt) steps).",
-                        zhHant: "您已達到每日上限的 \(settings.thresholdPercentage)%（\(currentFmt) / \(limitFmt) 步）。"
+                    warning = L10n.thresholdWarning(
+                        percent: settings.thresholdPercentage,
+                        current: Int(newTotal.rounded()),
+                        limit: settings.dailyStepLimit,
+                        language: settings.appLanguage
                     )
                 }
             }

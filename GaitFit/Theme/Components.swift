@@ -137,9 +137,7 @@ struct ThemeToggleButton: View {
         }
         .buttonStyle(ScalePressButtonStyle())
         .accessibilityLabel(
-            isDarkMode
-                ? lang.t("Switch to Light Theme", zhHant: "切換為淺色主題")
-                : lang.t("Switch to Dark Theme", zhHant: "切換為深色主題")
+            isDarkMode ? lang.str(.switchToLightTheme) : lang.str(.switchToDarkTheme)
         )
         .accessibilityIdentifier("theme.toggleButton")
     }
@@ -363,7 +361,7 @@ struct CustomStepCapSheet: View {
                                     .foregroundStyle(AppTheme.ink)
                                     .accessibilityIdentifier("\(identifierPrefix).customField")
 
-                                Text(lang.t("steps", zhHant: "步"))
+                                Text(lang.str(.stepsUnit))
                                     .font(.system(size: 15, weight: .medium))
                                     .foregroundStyle(AppTheme.mutedInk)
                             }
@@ -379,10 +377,11 @@ struct CustomStepCapSheet: View {
                             )
 
                             Text(
-                                lang.t(
-                                    "Valid range: \(allowedRange.lowerBound.formatted(.number)) – \(allowedRange.upperBound.formatted(.number)) steps (values outside are clamped).",
-                                    zhHant:
-                                        "有效範圍：\(allowedRange.lowerBound.formatted(.number)) – \(allowedRange.upperBound.formatted(.number)) 步（超出範圍將自動調整）。"
+                                L10n.validRangeSteps(
+                                    lower: allowedRange.lowerBound,
+                                    upper: allowedRange.upperBound,
+                                    clamped: true,
+                                    language: lang
                                 )
                             )
                             .font(.system(size: 12))
@@ -450,11 +449,11 @@ struct CustomStepCapSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(lang.t("Cancel", zhHant: "取消")) { dismiss() }
+                    Button(lang.str(.cancel)) { dismiss() }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button(lang.t("Done", zhHant: "完成")) { isFieldFocused = false }
+                    Button(lang.str(.done)) { isFieldFocused = false }
                         .fontWeight(.semibold)
                 }
             }

@@ -59,9 +59,9 @@ struct WalkPresetEditorSheet: View {
                     VStack(alignment: .leading, spacing: 18) {
                         // Title input
                         VStack(alignment: .leading, spacing: 8) {
-                            SectionHeaderLabel(title: lang.t("Preset Title", zhHant: "預設名稱"))
+                            SectionHeaderLabel(title: lang.str(.presetTitleHeader))
 
-                            TextField(lang.t("e.g. Evening Walk", zhHant: "例如：傍晚散步"), text: $titleText)
+                            TextField(lang.str(.presetTitlePlaceholder), text: $titleText)
                                 .focused($focusedField, equals: .title)
                                 .textInputAutocapitalization(.words)
                                 .autocorrectionDisabled()
@@ -82,7 +82,7 @@ struct WalkPresetEditorSheet: View {
 
                         // Icon selector
                         VStack(alignment: .leading, spacing: 8) {
-                            SectionHeaderLabel(title: lang.t("Icon", zhHant: "圖示"))
+                            SectionHeaderLabel(title: lang.str(.iconHeader))
 
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 10) {
@@ -122,13 +122,13 @@ struct WalkPresetEditorSheet: View {
 
                         // Duration & Pace inputs
                         VStack(alignment: .leading, spacing: 8) {
-                            SectionHeaderLabel(title: lang.t("Walk Parameters", zhHant: "步行參數"))
+                            SectionHeaderLabel(title: lang.str(.walkParametersHeader))
 
                             VStack(spacing: 0) {
                                 HStack {
                                     HStack(spacing: 10) {
                                         IconBadge(systemName: "clock", tint: AppTheme.accent, size: 30)
-                                        Text(lang.t("Duration", zhHant: "時長"))
+                                        Text(lang.str(.duration))
                                             .font(.system(size: 15, weight: .medium))
                                             .foregroundStyle(AppTheme.ink)
                                     }
@@ -142,7 +142,7 @@ struct WalkPresetEditorSheet: View {
                                             .monospacedDigit()
                                             .frame(width: 68)
                                             .accessibilityIdentifier("autowalk.presetEditor.durationField")
-                                        Text(lang.t("min", zhHant: "分"))
+                                        Text(lang.str(.minUnit))
                                             .font(.system(size: 13, weight: .medium))
                                             .foregroundStyle(AppTheme.mutedInk)
                                     }
@@ -164,7 +164,7 @@ struct WalkPresetEditorSheet: View {
                                             tint: AppTheme.accentSecondary,
                                             size: 30
                                         )
-                                        Text(lang.t("Pace", zhHant: "步頻"))
+                                        Text(lang.str(.pace))
                                             .font(.system(size: 15, weight: .medium))
                                             .foregroundStyle(AppTheme.ink)
                                     }
@@ -178,7 +178,7 @@ struct WalkPresetEditorSheet: View {
                                             .monospacedDigit()
                                             .frame(width: 68)
                                             .accessibilityIdentifier("autowalk.presetEditor.paceField")
-                                        Text(lang.t("spm", zhHant: "步/分"))
+                                        Text(lang.str(.spmUnit))
                                             .font(.system(size: 13, weight: .medium))
                                             .foregroundStyle(AppTheme.mutedInk)
                                     }
@@ -194,19 +194,14 @@ struct WalkPresetEditorSheet: View {
                                 Divider().overlay(AppTheme.hairline)
 
                                 HStack {
-                                    Text(lang.t("Estimated Total", zhHant: "預估總步數"))
+                                    Text(lang.str(.estimatedTotal))
                                         .font(.system(size: 14, weight: .medium))
                                         .foregroundStyle(AppTheme.mutedInk)
                                     Spacer()
-                                    Text(
-                                        lang.t(
-                                            "\(previewSteps.formatted(.number)) steps",
-                                            zhHant: "\(previewSteps.formatted(.number)) 步"
-                                        )
-                                    )
-                                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                                    .monospacedDigit()
-                                    .foregroundStyle(previewSteps > 0 ? AppTheme.accent : AppTheme.mutedInk)
+                                    Text(L10n.stepsCount(previewSteps, language: lang))
+                                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                                        .monospacedDigit()
+                                        .foregroundStyle(previewSteps > 0 ? AppTheme.accent : AppTheme.mutedInk)
                                 }
                                 .padding(.top, 10)
                                 .padding(.bottom, 2)
@@ -224,23 +219,19 @@ struct WalkPresetEditorSheet: View {
                         Button {
                             submit()
                         } label: {
-                            Text(
-                                editingPreset == nil
-                                    ? lang.t("Add Preset", zhHant: "新增預設")
-                                    : lang.t("Save Changes", zhHant: "儲存變更")
-                            )
-                            .font(.system(size: 16, weight: .bold, design: .rounded))
-                            .foregroundStyle(canSubmit ? Color.white : AppTheme.mutedInk)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 15)
-                            .background(
-                                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                    .fill(
-                                        canSubmit
-                                            ? AnyShapeStyle(AppTheme.accentGradient)
-                                            : AnyShapeStyle(AppTheme.subtleFill)
-                                    )
-                            )
+                            Text(editingPreset == nil ? lang.str(.addPreset) : lang.str(.saveChanges))
+                                .font(.system(size: 16, weight: .bold, design: .rounded))
+                                .foregroundStyle(canSubmit ? Color.white : AppTheme.mutedInk)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 15)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                        .fill(
+                                            canSubmit
+                                                ? AnyShapeStyle(AppTheme.accentGradient)
+                                                : AnyShapeStyle(AppTheme.subtleFill)
+                                        )
+                                )
                         }
                         .buttonStyle(ScalePressButtonStyle())
                         .disabled(!canSubmit)
@@ -250,19 +241,15 @@ struct WalkPresetEditorSheet: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle(
-                editingPreset == nil
-                    ? lang.t("New Preset", zhHant: "新增預設")
-                    : lang.t("Edit Preset", zhHant: "編輯預設")
-            )
+            .navigationTitle(editingPreset == nil ? lang.str(.newPreset) : lang.str(.editPresetTitle))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(lang.t("Cancel", zhHant: "取消")) { dismiss() }
+                    Button(lang.str(.cancel)) { dismiss() }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button(lang.t("Done", zhHant: "完成")) { focusedField = nil }
+                    Button(lang.str(.done)) { focusedField = nil }
                         .fontWeight(.semibold)
                 }
             }

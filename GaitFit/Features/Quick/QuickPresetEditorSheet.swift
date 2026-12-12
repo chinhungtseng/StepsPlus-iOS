@@ -37,10 +37,10 @@ struct QuickPresetEditorSheet: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 18) {
                         VStack(alignment: .leading, spacing: 8) {
-                            SectionHeaderLabel(title: lang.t("Preset Step Count", zhHant: "預設步數"))
+                            SectionHeaderLabel(title: lang.str(.presetStepCount))
 
                             HStack(spacing: 8) {
-                                TextField(lang.t("e.g. 2500", zhHant: "例如 2500"), text: $amountText)
+                                TextField(lang.str(.presetAmountPlaceholder), text: $amountText)
                                     .keyboardType(.numberPad)
                                     .focused($isFieldFocused)
                                     .font(.system(size: 28, weight: .bold, design: .rounded))
@@ -48,7 +48,7 @@ struct QuickPresetEditorSheet: View {
                                     .foregroundStyle(AppTheme.ink)
                                     .accessibilityIdentifier("quick.presetEditor.amountField")
 
-                                Text(lang.t("steps", zhHant: "步"))
+                                Text(lang.str(.stepsUnit))
                                     .font(.system(size: 15, weight: .medium))
                                     .foregroundStyle(AppTheme.mutedInk)
                             }
@@ -64,10 +64,7 @@ struct QuickPresetEditorSheet: View {
                             )
 
                             Text(
-                                lang.t(
-                                    "Valid range: 1 – \(maxAmount.formatted(.number)) steps.",
-                                    zhHant: "有效範圍：1 – \(maxAmount.formatted(.number)) 步。"
-                                )
+                                L10n.validRangeSteps(lower: 1, upper: maxAmount, clamped: false, language: lang)
                             )
                             .font(.system(size: 12))
                             .foregroundStyle(AppTheme.mutedInk)
@@ -115,23 +112,19 @@ struct QuickPresetEditorSheet: View {
                         Button {
                             submit()
                         } label: {
-                            Text(
-                                editingAmount == nil
-                                    ? lang.t("Add Preset", zhHant: "新增預設")
-                                    : lang.t("Save Changes", zhHant: "儲存變更")
-                            )
-                            .font(.system(size: 16, weight: .bold, design: .rounded))
-                            .foregroundStyle(canSubmit ? Color.white : AppTheme.mutedInk)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 15)
-                            .background(
-                                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                    .fill(
-                                        canSubmit
-                                            ? AnyShapeStyle(AppTheme.accentGradient)
-                                            : AnyShapeStyle(AppTheme.subtleFill)
-                                    )
-                            )
+                            Text(editingAmount == nil ? lang.str(.addPreset) : lang.str(.saveChanges))
+                                .font(.system(size: 16, weight: .bold, design: .rounded))
+                                .foregroundStyle(canSubmit ? Color.white : AppTheme.mutedInk)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 15)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                        .fill(
+                                            canSubmit
+                                                ? AnyShapeStyle(AppTheme.accentGradient)
+                                                : AnyShapeStyle(AppTheme.subtleFill)
+                                        )
+                                )
                         }
                         .buttonStyle(ScalePressButtonStyle())
                         .disabled(!canSubmit)
@@ -141,19 +134,15 @@ struct QuickPresetEditorSheet: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle(
-                editingAmount == nil
-                    ? lang.t("New Quick Preset", zhHant: "新增快速預設")
-                    : lang.t("Edit Quick Preset", zhHant: "編輯快速預設")
-            )
+            .navigationTitle(editingAmount == nil ? lang.str(.newQuickPreset) : lang.str(.editQuickPreset))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(lang.t("Cancel", zhHant: "取消")) { dismiss() }
+                    Button(lang.str(.cancel)) { dismiss() }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button(lang.t("Done", zhHant: "完成")) { isFieldFocused = false }
+                    Button(lang.str(.done)) { isFieldFocused = false }
                         .fontWeight(.semibold)
                 }
             }

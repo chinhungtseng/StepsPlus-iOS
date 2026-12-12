@@ -327,7 +327,7 @@ final class GaitFitUITests: XCTestCase {
     }
 
     @MainActor
-    func testSettingsLanguageSwitchToTraditionalChineseAndBack() {
+    func testSettingsLanguageDropdownSwitchesAllLanguages() {
         let app = launchApp()
         app.tabBars.buttons["Settings"].tap()
 
@@ -336,32 +336,44 @@ final class GaitFitUITests: XCTestCase {
         XCTAssertTrue(settingsTitle.waitForExistence(timeout: uiTimeout))
         XCTAssertEqual(settingsTitle.label, "Settings")
 
-        // Switch to 繁體中文
-        let zhButton = app.buttons["settings.language.zhHant"]
-        XCTAssertTrue(zhButton.waitForExistence(timeout: uiTimeout))
-        zhButton.tap()
+        let languageMenu = app.buttons["settings.language.menu"]
+        XCTAssertTrue(languageMenu.waitForExistence(timeout: uiTimeout))
 
-        let zhTitlePredicate = NSPredicate(format: "label == %@", "設定")
-        expectation(for: zhTitlePredicate, evaluatedWith: settingsTitle)
+        // Switch to 繁體中文 via dropdown
+        languageMenu.tap()
+        let zhOption = app.buttons["繁體中文"]
+        XCTAssertTrue(zhOption.waitForExistence(timeout: uiTimeout))
+        zhOption.tap()
+
+        expectation(for: NSPredicate(format: "label == %@", "設定"), evaluatedWith: settingsTitle)
         waitForExpectations(timeout: uiTimeout)
+        XCTAssertTrue(app.tabBars.buttons["快速"].waitForExistence(timeout: uiTimeout))
 
-        // Verify tab bar and Quick page update immediately to 繁體中文
-        let quickTabZh = app.tabBars.buttons["快速"]
-        XCTAssertTrue(quickTabZh.waitForExistence(timeout: uiTimeout))
-        quickTabZh.tap()
+        // Switch to 日本語 via dropdown
+        languageMenu.tap()
+        let jaOption = app.buttons["日本語"]
+        XCTAssertTrue(jaOption.waitForExistence(timeout: uiTimeout))
+        jaOption.tap()
 
-        let presetsHeader = app.staticTexts["quick.presets.header"]
-        XCTAssertTrue(presetsHeader.waitForExistence(timeout: uiTimeout))
-        XCTAssertEqual(presetsHeader.label, "快速預設")
+        XCTAssertTrue(app.tabBars.buttons["クイック"].waitForExistence(timeout: uiTimeout))
 
-        // Switch back to English
-        app.tabBars.buttons["設定"].tap()
-        let enButton = app.buttons["settings.language.en"]
-        XCTAssertTrue(enButton.waitForExistence(timeout: uiTimeout))
-        enButton.tap()
+        // Switch to 한국어 via dropdown
+        languageMenu.tap()
+        let koOption = app.buttons["한국어"]
+        XCTAssertTrue(koOption.waitForExistence(timeout: uiTimeout))
+        koOption.tap()
 
-        let enTitlePredicate = NSPredicate(format: "label == %@", "Settings")
-        expectation(for: enTitlePredicate, evaluatedWith: settingsTitle)
+        expectation(for: NSPredicate(format: "label == %@", "설정"), evaluatedWith: settingsTitle)
+        waitForExpectations(timeout: uiTimeout)
+        XCTAssertTrue(app.tabBars.buttons["빠른 입력"].waitForExistence(timeout: uiTimeout))
+
+        // Switch back to English via dropdown
+        languageMenu.tap()
+        let enOption = app.buttons["English"]
+        XCTAssertTrue(enOption.waitForExistence(timeout: uiTimeout))
+        enOption.tap()
+
+        expectation(for: NSPredicate(format: "label == %@", "Settings"), evaluatedWith: settingsTitle)
         waitForExpectations(timeout: uiTimeout)
     }
 }

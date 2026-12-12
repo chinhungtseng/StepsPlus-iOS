@@ -15,42 +15,74 @@ final class AppLanguageTests: XCTestCase {
         XCTAssertEqual(AppLanguage.current(from: defaults), .english)
     }
 
-    func testPersistsAndResolvesTraditionalChinese() {
+    func testPersistsAndResolvesAllSupportedLanguages() {
         let suiteName = "com.test.GaitFit.AppLanguagePersist.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName) ?? .standard
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        defaults.set(AppLanguage.traditionalChinese.rawValue, forKey: AppSettingsKey.appLanguage)
-        let settings = AppSettingsReader.load(from: defaults)
-        XCTAssertEqual(settings.appLanguage, .traditionalChinese)
-        XCTAssertEqual(settings.appLanguage.displayName, "繁體中文")
-        XCTAssertEqual(
-            L10n.tr("Settings", zhHant: "設定", defaults: defaults),
-            "設定"
-        )
+        for language in AppLanguage.allCases {
+            defaults.set(language.rawValue, forKey: AppSettingsKey.appLanguage)
+            let settings = AppSettingsReader.load(from: defaults)
+            XCTAssertEqual(settings.appLanguage, language)
+            XCTAssertFalse(language.displayName.isEmpty)
+        }
+
+        XCTAssertEqual(L10n.string(.settingsTitle, language: .english), "Settings")
+        XCTAssertEqual(L10n.string(.settingsTitle, language: .traditionalChinese), "設定")
+        XCTAssertEqual(L10n.string(.settingsTitle, language: .japanese), "設定")
+        XCTAssertEqual(L10n.string(.settingsTitle, language: .korean), "설정")
     }
 
-    func testLocalizedWalkPresetNamesPreserveCustomTitles() {
+    func testEveryL10nKeyIsNonEmptyAcrossAllLanguages() {
+        for language in AppLanguage.allCases {
+            for key in L10nKey.allCases {
+                let text = L10n.string(key, language: language)
+                XCTAssertFalse(
+                    text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                    "Missing translation for \(key) in \(language.rawValue)"
+                )
+            }
+        }
+    }
+
+    func testLocalizedWalkPresetNamesAcrossLanguagesPreserveCustomTitles() {
         XCTAssertEqual(AppLanguage.english.localizedWalkPresetName("Stroll"), "Stroll")
         XCTAssertEqual(AppLanguage.traditionalChinese.localizedWalkPresetName("Stroll"), "散步")
-        XCTAssertEqual(AppLanguage.traditionalChinese.localizedWalkPresetName("Brisk"), "快走")
-        XCTAssertEqual(AppLanguage.traditionalChinese.localizedWalkPresetName("Jog"), "慢跑")
-        XCTAssertEqual(AppLanguage.traditionalChinese.localizedWalkPresetName("Pikmin"), "皮克敏")
-        XCTAssertEqual(AppLanguage.traditionalChinese.localizedWalkPresetName("Evening Walk"), "Evening Walk")
+        XCTAssertEqual(AppLanguage.japanese.localizedWalkPresetName("Stroll"), "散歩")
+        XCTAssertEqual(AppLanguage.korean.localizedWalkPresetName("Stroll"), "산책")
+
+        XCTAssertEqual(AppLanguage.japanese.localizedWalkPresetName("Pikmin"), "ピクミン")
+        XCTAssertEqual(AppLanguage.korean.localizedWalkPresetName("Pikmin"), "피크민")
+
+        for language in AppLanguage.allCases {
+            XCTAssertEqual(language.localizedWalkPresetName("Evening Walk"), "Evening Walk")
+        }
     }
 
     @MainActor
-    func testStepManagerUsesTraditionalChineseLimitMessage() async {
-        let suiteName = "com.test.GaitFit.StepManagerZh.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName) ?? .standard
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+    func testStepManagerUsesLocalizedDailyLimitMessages() async {
+        let expectedSnippets: [(AppLanguage, String)] = [
+            (.english, "Daily Limit Reached"),
+            (.traditionalChinese, "已達每日步數上限"),
+            (.japanese, "1日の上限に達しました"),
+            (.korean, "일일 상한에 도달했습니다"),
+        ]
 
-        defaults.set(AppLanguage.traditionalChinese.rawValue, forKey: AppSettingsKey.appLanguage)
-        let store = MockHealthStepStore(initialEntries: [24_500])
-        let manager = StepManager(store: store, defaults: defaults)
+        for (language, snippet) in expectedSnippets {
+            let suiteName = "com.test.GaitFit.StepManagerLang.\(UUID().uuidString)"
+            let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+            defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        let result = await manager.injectSafely(steps: 1_000)
-        XCTAssertFalse(result.success)
-        XCTAssertTrue(result.message?.contains("已達每日步數上限") == true)
+            defaults.set(language.rawValue, forKey: AppSettingsKey.appLanguage)
+            let store = MockHealthStepStore(initialEntries: [24_500])
+            let manager = StepManager(store: store, defaults: defaults)
+
+            let result = await manager.injectSafely(steps: 1_000)
+            XCTAssertFalse(result.success)
+            XCTAssertTrue(
+                result.message?.contains(snippet) == true,
+                "Expected '\(snippet)' in '\(result.message ?? "")' for \(language.rawValue)"
+            )
+        }
     }
 }

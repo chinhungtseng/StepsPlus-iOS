@@ -62,13 +62,9 @@ struct QuickInjectView: View {
                                 .font(.system(size: 30, weight: .bold, design: .rounded))
                                 .foregroundStyle(AppTheme.ink)
                                 .accessibilityIdentifier("quick.title")
-                            Text(
-                                isAdding
-                                    ? lang.t("Instant Apple Health step control", zhHant: "即時管理 Apple 健康步數")
-                                    : lang.t("Safely remove app-logged steps", zhHant: "安全扣除本 App 紀錄的步數")
-                            )
-                            .font(.system(size: 13))
-                            .foregroundStyle(AppTheme.mutedInk)
+                            Text(isAdding ? lang.str(.quickSubtitleAdd) : lang.str(.quickSubtitleDeduct))
+                                .font(.system(size: 13))
+                                .foregroundStyle(AppTheme.mutedInk)
                         }
 
                         Spacer()
@@ -85,7 +81,7 @@ struct QuickInjectView: View {
                                     Circle()
                                         .fill(AppTheme.accent)
                                         .frame(width: 7, height: 7)
-                                    Text(lang.t("TODAY", zhHant: "今日"))
+                                    Text(lang.str(.todayBadge))
                                         .font(.system(size: 10, weight: .bold))
                                         .tracking(1.1)
                                         .foregroundStyle(AppTheme.mutedInk)
@@ -106,7 +102,7 @@ struct QuickInjectView: View {
                                             .monospacedDigit()
                                             .foregroundStyle(AppTheme.mutedInk)
                                     } else {
-                                        Text(lang.t("steps", zhHant: "步"))
+                                        Text(lang.str(.stepsUnit))
                                             .font(.system(size: 12, weight: .medium))
                                             .foregroundStyle(AppTheme.mutedInk)
                                     }
@@ -130,7 +126,7 @@ struct QuickInjectView: View {
                     // Matched-Geometry Sliding Mode Toggle
                     HStack(spacing: 4) {
                         modeButton(
-                            title: lang.t("Add Steps", zhHant: "新增步數"),
+                            title: lang.str(.addSteps),
                             symbol: "plus",
                             selected: isAdding,
                             tint: AppTheme.accent,
@@ -141,7 +137,7 @@ struct QuickInjectView: View {
                             }
                         }
                         modeButton(
-                            title: lang.t("Deduct", zhHant: "扣除"),
+                            title: lang.str(.deduct),
                             symbol: "minus",
                             selected: !isAdding,
                             tint: AppTheme.destructive,
@@ -192,12 +188,7 @@ struct QuickInjectView: View {
             QuickPresetEditorSheet(maxAmount: maxSingleInjection) { text in
                 let result = presetStore.addPreset(text: text)
                 if case .success(let added) = result {
-                    presentToast(
-                        lang.t(
-                            "Saved \(added.formatted(.number)) preset",
-                            zhHant: "已儲存 \(added.formatted(.number)) 步預設"
-                        )
-                    )
+                    presentToast(L10n.savedQuickPreset(added, language: lang))
                 }
                 return result
             }
@@ -208,12 +199,7 @@ struct QuickInjectView: View {
             QuickPresetEditorSheet(editingAmount: editable.amount, maxAmount: maxSingleInjection) { text in
                 let result = presetStore.updatePreset(oldAmount: editable.amount, newText: text)
                 if case .success(let updated) = result {
-                    presentToast(
-                        lang.t(
-                            "Updated to \(updated.formatted(.number))",
-                            zhHant: "已更新為 \(updated.formatted(.number)) 步"
-                        )
-                    )
+                    presentToast(L10n.updatedQuickPreset(updated, language: lang))
                 }
                 return result
             }
@@ -222,20 +208,15 @@ struct QuickInjectView: View {
         }
         .sheet(isPresented: $showSingleCapSheet) {
             CustomStepCapSheet(
-                navigationTitle: lang.t("Single Injection Limit", zhHant: "單次寫入上限"),
-                headerLabel: lang.t("Custom Amount Maximum", zhHant: "自訂步數上限"),
+                navigationTitle: lang.str(.singleInjectionLimit),
+                headerLabel: lang.str(.customAmountMaxHeader),
                 currentLimit: maxSingleInjection,
                 allowedRange: AppSettingsBounds.maxSingleInjectionRange,
-                saveButtonTitle: lang.t("Save Limit", zhHant: "儲存上限"),
+                saveButtonTitle: lang.str(.saveLimit),
                 identifierPrefix: "quick.customCap"
             ) { updatedLimit in
                 maxSingleInjection = updatedLimit
-                presentToast(
-                    lang.t(
-                        "Max set to \(updatedLimit.formatted(.number))",
-                        zhHant: "上限已設為 \(updatedLimit.formatted(.number)) 步"
-                    )
-                )
+                presentToast(L10n.maxSetToast(updatedLimit, language: lang))
             }
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
@@ -243,34 +224,23 @@ struct QuickInjectView: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button(lang.t("Done", zhHant: "完成")) { isCustomFieldFocused = false }
+                Button(lang.str(.done)) { isCustomFieldFocused = false }
                     .fontWeight(.semibold)
             }
         }
-        .alert(lang.t("Confirm Action", zhHant: "確認操作"), isPresented: $showConfirmation) {
-            Button(lang.t("Cancel", zhHant: "取消"), role: .cancel) {}
+        .alert(lang.str(.confirmAction), isPresented: $showConfirmation) {
+            Button(lang.str(.cancel), role: .cancel) {}
             Button(
-                isAdding ? lang.t("Add", zhHant: "新增") : lang.t("Deduct", zhHant: "扣除"),
+                isAdding ? lang.str(.add) : lang.str(.deduct),
                 role: isAdding ? .none : .destructive
             ) {
                 executeAction()
             }
         } message: {
-            let count = Int(pendingSteps).formatted(.number)
-            Text(
-                isAdding
-                    ? lang.t(
-                        "Are you sure you want to add \(count) steps?",
-                        zhHant: "確定要新增 \(count) 步嗎？"
-                    )
-                    : lang.t(
-                        "Are you sure you want to deduct \(count) steps?",
-                        zhHant: "確定要扣除 \(count) 步嗎？"
-                    )
-            )
+            Text(L10n.confirmActionMessage(isAdding: isAdding, steps: Int(pendingSteps), language: lang))
         }
-        .alert(lang.t("Notice", zhHant: "提示"), isPresented: $showResultAlert) {
-            Button(lang.t("OK", zhHant: "好"), role: .cancel) {}
+        .alert(lang.str(.notice), isPresented: $showResultAlert) {
+            Button(lang.str(.ok), role: .cancel) {}
         } message: {
             Text(alertMessage)
         }
@@ -279,7 +249,7 @@ struct QuickInjectView: View {
     private var quickPresetsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                SectionHeaderLabel(title: lang.t("Quick Presets", zhHant: "快速預設"))
+                SectionHeaderLabel(title: lang.str(.quickPresets))
                     .accessibilityIdentifier("quick.presets.header")
                 Spacer()
 
@@ -290,9 +260,9 @@ struct QuickInjectView: View {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                                 presetStore.restoreDefaults()
                             }
-                            presentToast(lang.t("Default presets restored", zhHant: "已還原預設值"))
+                            presentToast(lang.str(.defaultsRestored))
                         } label: {
-                            Text(lang.t("Reset", zhHant: "重設"))
+                            Text(lang.str(.reset))
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(AppTheme.mutedInk)
                                 .padding(.horizontal, 10)
@@ -310,7 +280,7 @@ struct QuickInjectView: View {
                                 isEditingPresets.toggle()
                             }
                         } label: {
-                            Text(isEditingPresets ? lang.t("Done", zhHant: "完成") : lang.t("Edit", zhHant: "編輯"))
+                            Text(isEditingPresets ? lang.str(.done) : lang.str(.edit))
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(isEditingPresets ? AppTheme.accent : AppTheme.mutedInk)
                                 .padding(.horizontal, 10)
@@ -336,7 +306,7 @@ struct QuickInjectView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "plus")
                                 .font(.system(size: 11, weight: .bold))
-                            Text(lang.t("Add", zhHant: "新增"))
+                            Text(lang.str(.add))
                                 .font(.system(size: 12, weight: .semibold))
                         }
                         .foregroundStyle(AppTheme.accent)
@@ -352,11 +322,11 @@ struct QuickInjectView: View {
 
             if presetStore.presets.isEmpty {
                 HStack(spacing: 12) {
-                    Text(lang.t("No saved presets yet.", zhHant: "尚無已儲存的預設。"))
+                    Text(lang.str(.noSavedPresets))
                         .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(AppTheme.mutedInk)
                     Spacer()
-                    Button(lang.t("Restore Defaults", zhHant: "還原預設值")) {
+                    Button(lang.str(.restoreDefaults)) {
                         tapHapticCount += 1
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                             presetStore.restoreDefaults()
@@ -409,7 +379,7 @@ struct QuickInjectView: View {
                         .monospacedDigit()
                         .foregroundStyle(AppTheme.ink)
 
-                    Text(lang.t("steps", zhHant: "步"))
+                    Text(lang.str(.stepsUnit))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(AppTheme.mutedInk)
                 }
@@ -429,21 +399,16 @@ struct QuickInjectView: View {
                     Button {
                         presetBeingEdited = EditablePresetAmount(id: steps)
                     } label: {
-                        Label(lang.t("Edit Preset", zhHant: "編輯預設"), systemImage: "pencil")
+                        Label(lang.str(.editPreset), systemImage: "pencil")
                     }
 
                     Button(role: .destructive) {
                         withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
                             presetStore.removePreset(steps)
                         }
-                        presentToast(
-                            lang.t(
-                                "Removed \(steps.formatted(.number)) preset",
-                                zhHant: "已移除 \(steps.formatted(.number)) 步預設"
-                            )
-                        )
+                        presentToast(L10n.removedQuickPreset(steps, language: lang))
                     } label: {
-                        Label(lang.t("Delete Preset", zhHant: "刪除預設"), systemImage: "trash")
+                        Label(lang.str(.deletePreset), systemImage: "trash")
                     }
                 }
             }
@@ -457,12 +422,7 @@ struct QuickInjectView: View {
                             isEditingPresets = false
                         }
                     }
-                    presentToast(
-                        lang.t(
-                            "Removed \(steps.formatted(.number)) preset",
-                            zhHant: "已移除 \(steps.formatted(.number)) 步預設"
-                        )
-                    )
+                    presentToast(L10n.removedQuickPreset(steps, language: lang))
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 9, weight: .bold))
@@ -473,12 +433,7 @@ struct QuickInjectView: View {
                 }
                 .buttonStyle(ScalePressButtonStyle())
                 .offset(x: 6, y: -6)
-                .accessibilityLabel(
-                    lang.t(
-                        "Delete \(steps.formatted(.number)) preset",
-                        zhHant: "刪除 \(steps.formatted(.number)) 步預設"
-                    )
-                )
+                .accessibilityLabel(L10n.deleteQuickPresetLabel(steps, language: lang))
                 .accessibilityIdentifier("quick.preset.delete.\(steps)")
             }
         }
@@ -487,7 +442,7 @@ struct QuickInjectView: View {
     private var customAmountSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                SectionHeaderLabel(title: lang.t("Custom Amount", zhHant: "自訂步數"))
+                SectionHeaderLabel(title: lang.str(.customAmount))
                 Spacer()
                 Button {
                     tapHapticCount += 1
@@ -495,15 +450,10 @@ struct QuickInjectView: View {
                     showSingleCapSheet = true
                 } label: {
                     HStack(spacing: 4) {
-                        Text(
-                            lang.t(
-                                "Max \(maxSingleInjection.formatted(.number))",
-                                zhHant: "上限 \(maxSingleInjection.formatted(.number))"
-                            )
-                        )
-                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
+                        Text(L10n.maxCap(maxSingleInjection, language: lang))
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
                         Image(systemName: "pencil")
                             .font(.system(size: 9.5, weight: .bold))
                     }
@@ -523,22 +473,16 @@ struct QuickInjectView: View {
                         .font(.system(size: 18, weight: .bold, design: .rounded))
                         .foregroundStyle(activeTint)
 
-                    TextField(
-                        lang.t(
-                            "Up to \(maxSingleInjection.formatted(.number))",
-                            zhHant: "最高 \(maxSingleInjection.formatted(.number))"
-                        ),
-                        text: $customStepsString
-                    )
-                    .keyboardType(.numberPad)
-                    .focused($isCustomFieldFocused)
-                    .font(.system(size: 18, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .disabled(isProcessing)
-                    .accessibilityIdentifier("quick.customField")
+                    TextField(L10n.upTo(maxSingleInjection, language: lang), text: $customStepsString)
+                        .keyboardType(.numberPad)
+                        .focused($isCustomFieldFocused)
+                        .font(.system(size: 18, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .disabled(isProcessing)
+                        .accessibilityIdentifier("quick.customField")
 
                     if !customStepsString.isEmpty {
-                        Text(lang.t("steps", zhHant: "步"))
+                        Text(lang.str(.stepsUnit))
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(AppTheme.mutedInk)
                     }
@@ -680,11 +624,11 @@ struct QuickInjectView: View {
                     alertMessage = warningText
                     showResultAlert = true
                 } else {
-                    presentToast(result.message ?? lang.t("Success!", zhHant: "操作成功！"))
+                    presentToast(result.message ?? lang.str(.successFallback))
                     successHapticCount += 1
                 }
             } else {
-                alertMessage = result.message ?? lang.t("An unknown error occurred.", zhHant: "發生未知錯誤。")
+                alertMessage = result.message ?? lang.str(.unknownError)
                 showResultAlert = true
             }
         }

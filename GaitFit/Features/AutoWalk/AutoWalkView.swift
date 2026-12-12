@@ -35,10 +35,10 @@ struct AutoWalkView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(alignment: .center) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(lang.t("Auto Walk", zhHant: "自動步行"))
+                            Text(lang.str(.autoWalkTitle))
                                 .font(.system(size: 30, weight: .bold, design: .rounded))
                                 .foregroundStyle(AppTheme.ink)
-                            Text(lang.t("Gradual background step simulation", zhHant: "在背景平滑模擬步行步數"))
+                            Text(lang.str(.autoWalkSubtitle))
                                 .font(.system(size: 13))
                                 .foregroundStyle(AppTheme.mutedInk)
                         }
@@ -87,7 +87,7 @@ struct AutoWalkView: View {
                 if case .success(let preset) = result {
                     manager.minutesString = preset.minutesString
                     manager.stepsPerMinuteString = preset.paceString
-                    presentToast(lang.t("Saved \"\(preset.name)\"", zhHant: "已儲存「\(preset.name)」"))
+                    presentToast(L10n.savedNamedPreset(preset.name, language: lang))
                 }
                 return result
             }
@@ -106,7 +106,7 @@ struct AutoWalkView: View {
                 if case .success(let updated) = result {
                     manager.minutesString = updated.minutesString
                     manager.stepsPerMinuteString = updated.paceString
-                    presentToast(lang.t("Updated \"\(updated.name)\"", zhHant: "已更新「\(updated.name)」"))
+                    presentToast(L10n.updatedNamedPreset(updated.name, language: lang))
                 }
                 return result
             }
@@ -116,46 +116,38 @@ struct AutoWalkView: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button(lang.t("Done", zhHant: "完成")) { focusedField = nil }
+                Button(lang.str(.done)) { focusedField = nil }
                     .fontWeight(.semibold)
             }
         }
-        .alert(lang.t("Stop Auto Walk?", zhHant: "停止自動步行？"), isPresented: $showStopConfirmation) {
-            Button(lang.t("Keep Walking", zhHant: "繼續步行"), role: .cancel) {}
-            Button(lang.t("Stop Walk", zhHant: "停止步行"), role: .destructive) {
+        .alert(lang.str(.stopAutoWalkTitle), isPresented: $showStopConfirmation) {
+            Button(lang.str(.keepWalking), role: .cancel) {}
+            Button(lang.str(.stopWalk), role: .destructive) {
                 let saved = manager.stopWalk()
                 let summary =
                     saved > 0
-                    ? lang.t(
-                        "Walk stopped · \(saved.formatted(.number)) steps saved",
-                        zhHant: "已停止步行 · 已寫入 \(saved.formatted(.number)) 步"
-                    )
-                    : lang.t("Walk stopped", zhHant: "已停止步行")
+                    ? L10n.walkStoppedSaved(saved, language: lang)
+                    : lang.str(.walkStopped)
                 presentToast(summary)
             }
         } message: {
             let logged = Int(manager.actuallyInjectedToHealthKit.rounded())
             if logged > 0 {
-                Text(
-                    lang.t(
-                        "\(logged.formatted(.number)) steps already saved to Apple Health will remain recorded.",
-                        zhHant: "已寫入 Apple 健康的 \(logged.formatted(.number)) 步將會保留。"
-                    )
-                )
+                Text(L10n.walkStopRemainingMessage(logged, language: lang))
             } else {
-                Text(lang.t("End the current Auto Walk session?", zhHant: "確定要結束目前的自動步行嗎？"))
+                Text(lang.str(.endSessionPrompt))
             }
         }
-        .alert(lang.t("Safeguard Triggered", zhHant: "已觸發安全防護"), isPresented: $manager.showAlert) {
-            Button(lang.t("OK", zhHant: "好"), role: .cancel) {}
+        .alert(lang.str(.safeguardTriggered), isPresented: $manager.showAlert) {
+            Button(lang.str(.ok), role: .cancel) {}
         } message: {
             Text(manager.alertMessage)
         }
-        .alert(lang.t("Approaching Limit", zhHant: "接近每日上限"), isPresented: $manager.showWarningAlert) {
-            Button(lang.t("Continue Walking", zhHant: "繼續步行")) {
+        .alert(lang.str(.approachingLimit), isPresented: $manager.showWarningAlert) {
+            Button(lang.str(.continueWalking)) {
                 manager.resumeFromWarning()
             }
-            Button(lang.t("Stop Timer", zhHant: "停止計時"), role: .cancel) {
+            Button(lang.str(.stopTimer), role: .cancel) {
                 manager.stopWalk()
             }
         } message: {
@@ -166,7 +158,7 @@ struct AutoWalkView: View {
     private var presetsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                SectionHeaderLabel(title: lang.t("Presets", zhHant: "步行預設"))
+                SectionHeaderLabel(title: lang.str(.presetsHeader))
                 Spacer()
 
                 if !manager.isRunning {
@@ -176,9 +168,9 @@ struct AutoWalkView: View {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                                 presetStore.restoreDefaults()
                             }
-                            presentToast(lang.t("Default presets restored", zhHant: "已還原預設值"))
+                            presentToast(lang.str(.defaultsRestored))
                         } label: {
-                            Text(lang.t("Reset", zhHant: "重設"))
+                            Text(lang.str(.reset))
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(AppTheme.mutedInk)
                                 .padding(.horizontal, 10)
@@ -196,7 +188,7 @@ struct AutoWalkView: View {
                                 isEditingPresets.toggle()
                             }
                         } label: {
-                            Text(isEditingPresets ? lang.t("Done", zhHant: "完成") : lang.t("Edit", zhHant: "編輯"))
+                            Text(isEditingPresets ? lang.str(.done) : lang.str(.edit))
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(isEditingPresets ? AppTheme.accent : AppTheme.mutedInk)
                                 .padding(.horizontal, 10)
@@ -222,7 +214,7 @@ struct AutoWalkView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "plus")
                                 .font(.system(size: 11, weight: .bold))
-                            Text(lang.t("Add", zhHant: "新增"))
+                            Text(lang.str(.add))
                                 .font(.system(size: 12, weight: .semibold))
                         }
                         .foregroundStyle(AppTheme.accent)
@@ -238,11 +230,11 @@ struct AutoWalkView: View {
 
             if presetStore.presets.isEmpty {
                 HStack(spacing: 12) {
-                    Text(lang.t("No saved presets yet.", zhHant: "尚無已儲存的預設。"))
+                    Text(lang.str(.noSavedPresets))
                         .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(AppTheme.mutedInk)
                     Spacer()
-                    Button(lang.t("Restore Defaults", zhHant: "還原預設值")) {
+                    Button(lang.str(.restoreDefaults)) {
                         tapHapticCount += 1
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                             presetStore.restoreDefaults()
@@ -300,18 +292,13 @@ struct AutoWalkView: View {
                                 isSelected ? AppTheme.ctaForeground : AppTheme.ink
                             )
                             .lineLimit(1)
-                        Text(
-                            lang.t(
-                                "\(preset.minutes)m · \(preset.pace) spm",
-                                zhHant: "\(preset.minutes) 分 · \(preset.pace) 步/分"
+                        Text(L10n.walkPresetMetrics(minutes: preset.minutes, pace: preset.pace, language: lang))
+                            .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                            .foregroundStyle(
+                                isSelected
+                                    ? AppTheme.ctaForeground.opacity(0.75)
+                                    : AppTheme.mutedInk
                             )
-                        )
-                        .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                        .foregroundStyle(
-                            isSelected
-                                ? AppTheme.ctaForeground.opacity(0.75)
-                                : AppTheme.mutedInk
-                        )
                     }
                 }
                 .padding(.horizontal, 14)
@@ -339,16 +326,16 @@ struct AutoWalkView: View {
                     Button {
                         presetBeingEdited = preset
                     } label: {
-                        Label(lang.t("Edit Preset", zhHant: "編輯預設"), systemImage: "pencil")
+                        Label(lang.str(.editPreset), systemImage: "pencil")
                     }
 
                     Button(role: .destructive) {
                         withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
                             presetStore.removePreset(id: preset.id)
                         }
-                        presentToast(lang.t("Removed \"\(displayName)\"", zhHant: "已移除「\(displayName)」"))
+                        presentToast(L10n.removedNamedPreset(displayName, language: lang))
                     } label: {
-                        Label(lang.t("Delete Preset", zhHant: "刪除預設"), systemImage: "trash")
+                        Label(lang.str(.deletePreset), systemImage: "trash")
                     }
                 }
             }
@@ -362,7 +349,7 @@ struct AutoWalkView: View {
                             isEditingPresets = false
                         }
                     }
-                    presentToast(lang.t("Removed \"\(displayName)\"", zhHant: "已移除「\(displayName)」"))
+                    presentToast(L10n.removedNamedPreset(displayName, language: lang))
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 9, weight: .bold))
@@ -373,7 +360,7 @@ struct AutoWalkView: View {
                 }
                 .buttonStyle(ScalePressButtonStyle())
                 .offset(x: 6, y: -6)
-                .accessibilityLabel(lang.t("Delete \(displayName) preset", zhHant: "刪除\(displayName)預設"))
+                .accessibilityLabel(L10n.deleteNamedPresetLabel(displayName, language: lang))
                 .accessibilityIdentifier("autowalk.preset.delete.\(slug)")
             }
         }
@@ -381,13 +368,13 @@ struct AutoWalkView: View {
 
     private var parametersSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeaderLabel(title: lang.t("Parameters", zhHant: "步行參數"))
+            SectionHeaderLabel(title: lang.str(.parametersHeader))
 
             VStack(spacing: 0) {
                 HStack {
                     HStack(spacing: 10) {
                         IconBadge(systemName: "clock", tint: AppTheme.accent, size: 30)
-                        Text(lang.t("Duration", zhHant: "時長"))
+                        Text(lang.str(.duration))
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(AppTheme.ink)
                     }
@@ -402,7 +389,7 @@ struct AutoWalkView: View {
                             .frame(width: 68)
                             .disabled(manager.isRunning)
                             .accessibilityIdentifier("autowalk.durationField")
-                        Text(lang.t("min", zhHant: "分"))
+                        Text(lang.str(.minUnit))
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(AppTheme.mutedInk)
                     }
@@ -420,7 +407,7 @@ struct AutoWalkView: View {
                 HStack {
                     HStack(spacing: 10) {
                         IconBadge(systemName: "speedometer", tint: AppTheme.accentSecondary, size: 30)
-                        Text(lang.t("Pace", zhHant: "步頻"))
+                        Text(lang.str(.pace))
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(AppTheme.ink)
                     }
@@ -435,7 +422,7 @@ struct AutoWalkView: View {
                             .frame(width: 68)
                             .disabled(manager.isRunning)
                             .accessibilityIdentifier("autowalk.paceField")
-                        Text(lang.t("spm", zhHant: "步/分"))
+                        Text(lang.str(.spmUnit))
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(AppTheme.mutedInk)
                     }
@@ -454,10 +441,10 @@ struct AutoWalkView: View {
                     HStack(spacing: 10) {
                         IconBadge(systemName: "waveform.path.ecg", tint: AppTheme.accentSecondary, size: 30)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(lang.t("Humanize Pace", zhHant: "擬真步頻"))
+                            Text(lang.str(.humanizePace))
                                 .font(.system(size: 15, weight: .medium))
                                 .foregroundStyle(AppTheme.ink)
-                            Text(lang.t("±15% natural batch variance", zhHant: "每批次 ±15% 自然波動"))
+                            Text(lang.str(.humanizeSubtitle))
                                 .font(.system(size: 11.5))
                                 .foregroundStyle(AppTheme.mutedInk)
                         }
@@ -470,23 +457,18 @@ struct AutoWalkView: View {
                 Divider().overlay(AppTheme.hairline)
 
                 HStack {
-                    Text(lang.t("Estimated Total", zhHant: "預估總步數"))
+                    Text(lang.str(.estimatedTotal))
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(AppTheme.mutedInk)
                     Spacer()
-                    Text(
-                        lang.t(
-                            "\(manager.projectedTotalSteps.formatted(.number)) steps",
-                            zhHant: "\(manager.projectedTotalSteps.formatted(.number)) 步"
+                    Text(L10n.stepsCount(manager.projectedTotalSteps, language: lang))
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .foregroundStyle(
+                            manager.projectedTotalSteps > 0 ? AppTheme.accent : AppTheme.mutedInk
                         )
-                    )
-                    .font(.system(size: 16, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .foregroundStyle(
-                        manager.projectedTotalSteps > 0 ? AppTheme.accent : AppTheme.mutedInk
-                    )
-                    .accessibilityIdentifier("autowalk.estimatedTotal")
+                        .accessibilityIdentifier("autowalk.estimatedTotal")
                 }
                 .padding(.top, 11)
                 .padding(.bottom, 2)
@@ -506,7 +488,7 @@ struct AutoWalkView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "play.fill")
                             .font(.system(size: 14, weight: .semibold))
-                        Text(lang.t("Start Walk", zhHant: "開始步行"))
+                        Text(lang.str(.startWalk))
                             .font(.system(size: 16, weight: .bold, design: .rounded))
                     }
                     .foregroundStyle(
@@ -542,7 +524,7 @@ struct AutoWalkView: View {
                     HStack(spacing: 8) {
                         Image(systemName: manager.isPaused ? "play.fill" : "pause.fill")
                             .font(.system(size: 14, weight: .semibold))
-                        Text(manager.isPaused ? lang.t("Resume", zhHant: "繼續") : lang.t("Pause", zhHant: "暫停"))
+                        Text(manager.isPaused ? lang.str(.resume) : lang.str(.pause))
                             .font(.system(size: 16, weight: .bold, design: .rounded))
                     }
                     .foregroundStyle(manager.isPaused ? Color.white : AppTheme.ink)
@@ -574,7 +556,7 @@ struct AutoWalkView: View {
                     HStack(spacing: 8) {
                         Image(systemName: "stop.fill")
                             .font(.system(size: 13, weight: .semibold))
-                        Text(lang.t("Stop", zhHant: "停止"))
+                        Text(lang.str(.stop))
                             .font(.system(size: 16, weight: .bold, design: .rounded))
                     }
                     .foregroundStyle(AppTheme.destructive)

@@ -16,20 +16,20 @@ struct RootTabView: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             QuickInjectView()
-                .tabItem { Label(lang.t("Quick", zhHant: "快速"), systemImage: "bolt.fill") }
+                .tabItem { Label(lang.str(.tabQuick), systemImage: "bolt.fill") }
                 .tag(0)
 
             AutoWalkView()
-                .tabItem { Label(lang.t("Auto Walk", zhHant: "自動步行"), systemImage: "figure.walk") }
+                .tabItem { Label(lang.str(.tabAutoWalk), systemImage: "figure.walk") }
                 .badge(autoWalk.isRunning ? (autoWalk.isPaused ? "II" : "●") : nil)
                 .tag(1)
 
             StatsView()
-                .tabItem { Label(lang.t("Stats", zhHant: "統計"), systemImage: "chart.bar.fill") }
+                .tabItem { Label(lang.str(.tabStats), systemImage: "chart.bar.fill") }
                 .tag(2)
 
             SettingsView()
-                .tabItem { Label(lang.t("Settings", zhHant: "設定"), systemImage: "gearshape.fill") }
+                .tabItem { Label(lang.str(.tabSettings), systemImage: "gearshape.fill") }
                 .tag(3)
         }
         .tint(AppTheme.accent)

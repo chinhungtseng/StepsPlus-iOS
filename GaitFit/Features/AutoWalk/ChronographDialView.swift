@@ -13,8 +13,8 @@ struct ChronographDialView: View {
     }
 
     private var statusText: String {
-        if !manager.isRunning { return lang.t("Ready", zhHant: "就緒") }
-        return manager.isPaused ? lang.t("Paused", zhHant: "已暫停") : lang.t("Walking", zhHant: "步行中")
+        if !manager.isRunning { return lang.str(.statusReady) }
+        return manager.isPaused ? lang.str(.statusPaused) : lang.str(.statusWalking)
     }
 
     private var ringGradient: AngularGradient {
@@ -40,7 +40,7 @@ struct ChronographDialView: View {
         let formattedTime = finish.formatted(
             Date.FormatStyle(date: .omitted, time: .shortened).locale(lang.locale)
         )
-        return lang.t("Ends \(formattedTime)", zhHant: "預計 \(formattedTime) 結束")
+        return L10n.endsAt(formattedTime, language: lang)
     }
 
     var body: some View {
@@ -139,16 +139,15 @@ struct ChronographDialView: View {
                         .accessibilityIdentifier("autowalk.countdown")
 
                     if manager.isRunning {
-                        let injected = Int(manager.totalStepsInjected.rounded()).formatted(.number)
-                        Text(lang.t("+\(injected) steps", zhHant: "+\(injected) 步"))
+                        let injected = Int(manager.totalStepsInjected.rounded())
+                        Text(L10n.plusSteps(injected, language: lang))
                             .font(.system(size: 13.5, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .contentTransition(.numericText())
                             .foregroundStyle(AppTheme.accent)
                             .accessibilityIdentifier("autowalk.injectedSteps")
                     } else {
-                        let target = manager.projectedTotalSteps.formatted(.number)
-                        Text(lang.t("\(target) target steps", zhHant: "目標 \(target) 步"))
+                        Text(L10n.targetSteps(manager.projectedTotalSteps, language: lang))
                             .font(.system(size: 12, weight: .medium, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(AppTheme.mutedInk)
