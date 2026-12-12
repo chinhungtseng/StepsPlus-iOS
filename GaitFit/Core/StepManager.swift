@@ -11,7 +11,11 @@ struct StepInjectionResult: Equatable, Sendable {
 @Observable
 final class StepManager {
     static let shared = StepManager()
-    nonisolated static let maxSingleInjection: Double = StepInputValidator.maxSingleInjection
+    nonisolated static let defaultMaxSingleInjection: Double = StepInputValidator.defaultMaxSingleInjection
+
+    var currentMaxSingleInjection: Double {
+        Double(AppSettingsReader.load(from: defaults).maxSingleInjection)
+    }
 
     private(set) var todaySteps: Double = 0
     private(set) var hasLoadedTodaySteps: Bool = false
@@ -55,10 +59,11 @@ final class StepManager {
             return
         }
 
-        guard steps <= Self.maxSingleInjection else {
+        let cap = currentMaxSingleInjection
+        guard steps <= cap else {
             completion(
                 false,
-                StepValidationError.exceedsSingleInjectionCap(max: Int(Self.maxSingleInjection))
+                StepValidationError.exceedsSingleInjectionCap(max: Int(cap))
                     .localizedDescription
             )
             return
@@ -139,20 +144,21 @@ final class StepManager {
             return
         }
 
-        guard steps <= Self.maxSingleInjection else {
+        let settings = AppSettingsReader.load(from: defaults)
+        let cap = Double(settings.maxSingleInjection)
+
+        guard steps <= cap else {
             completion(
                 StepInjectionResult(
                     success: false,
                     message: StepValidationError.exceedsSingleInjectionCap(
-                        max: Int(Self.maxSingleInjection)
+                        max: settings.maxSingleInjection
                     ).localizedDescription,
                     warning: nil
                 )
             )
             return
         }
-
-        let settings = AppSettingsReader.load(from: defaults)
 
         if !settings.enableDailyLimit {
             inject(steps: steps) { success, message in

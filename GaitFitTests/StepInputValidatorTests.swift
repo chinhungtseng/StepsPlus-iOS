@@ -24,6 +24,14 @@ final class StepInputValidatorTests: XCTestCase {
             StepInputValidator.parseStepCount("99999", clampToCap: false),
             .failure(.exceedsSingleInjectionCap(max: 50_000))
         )
+        XCTAssertEqual(
+            StepInputValidator.parseStepCount("80000", maxCap: 100_000, clampToCap: false),
+            .success(80_000)
+        )
+        XCTAssertEqual(
+            StepInputValidator.parseStepCount("100001", maxCap: 100_000, clampToCap: false),
+            .failure(.exceedsSingleInjectionCap(max: 100_000))
+        )
     }
 
     func testValidateStepCountForIntents() {
