@@ -300,12 +300,13 @@ struct StatsView: View {
                         let barRatio = min(1.0, max(0.0, source.steps / maxSourceSteps))
                         let sharePct = Int(((source.steps / totalSourceSum) * 100).rounded())
                         let isCurrent = isAppSource(source.name)
+                        let sourceTint = StatsSourcePalette.color(for: source.name, appName: Bundle.main.appName)
 
                         VStack(spacing: 10) {
                             HStack(spacing: 10) {
                                 IconBadge(
                                     systemName: iconForSource(source.name),
-                                    tint: isCurrent ? AppTheme.accent : AppTheme.mutedInk,
+                                    tint: sourceTint,
                                     size: 32
                                 )
 
@@ -340,10 +341,10 @@ struct StatsView: View {
 
                             MinimalProgressBar(
                                 progress: barRatio,
-                                tint: isCurrent ? AppTheme.accent : AppTheme.ink.opacity(0.35),
+                                tint: sourceTint,
                                 secondaryTint: isCurrent
                                     ? AppTheme.accentSecondary
-                                    : AppTheme.ink.opacity(0.20),
+                                    : sourceTint.opacity(0.65),
                                 height: 5
                             )
                         }

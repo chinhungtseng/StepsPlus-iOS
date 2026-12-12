@@ -104,6 +104,7 @@ nonisolated enum L10nKey: CaseIterable, Sendable {
     case dailyLimitLine
     case noActivityInRange
     case tapBarToInspect
+    case allSources
 
     // Settings Page
     case settingsTitle
@@ -921,6 +922,8 @@ nonisolated enum L10n {
                 ja: "バーをタップ・ドラッグして詳細表示",
                 ko: "막대를 탭하거나 드래그하여 확인"
             )
+        case .allSources:
+            return Entry(en: "All Sources", zhHant: "全部來源", ja: "すべてのソース", ko: "전체 소스")
 
         case .settingsTitle:
             return Entry(en: "Settings", zhHant: "設定", ja: "設定", ko: "설정")

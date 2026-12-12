@@ -1,5 +1,52 @@
 import Charts
 import SwiftUI
+import UIKit
+
+nonisolated enum StatsSourcePalette {
+    static let iPhoneColor = Color(
+        UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0.486, green: 0.549, blue: 1.000, alpha: 1)
+                : UIColor(red: 0.357, green: 0.427, blue: 0.941, alpha: 1)
+        }
+    )
+
+    static let roseColor = Color(
+        UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0.984, green: 0.443, blue: 0.522, alpha: 1)
+                : UIColor(red: 0.882, green: 0.357, blue: 0.471, alpha: 1)
+        }
+    )
+
+    static let violetColor = Color(
+        UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0.655, green: 0.545, blue: 0.980, alpha: 1)
+                : UIColor(red: 0.545, green: 0.361, blue: 0.965, alpha: 1)
+        }
+    )
+
+    static func isAppSource(_ sourceName: String, appName: String = "GaitFit") -> Bool {
+        sourceName == appName || sourceName == "GaitFit" || sourceName == "Steps+" || sourceName == "Step+"
+    }
+
+    static func color(for sourceName: String, appName: String = "GaitFit") -> Color {
+        if isAppSource(sourceName, appName: appName) {
+            return AppTheme.accent
+        }
+        let lower = sourceName.lowercased()
+        if lower.contains("watch") {
+            return AppTheme.accentSecondary
+        }
+        if lower.contains("iphone") {
+            return iPhoneColor
+        }
+        let fallbacks: [Color] = [AppTheme.warning, roseColor, violetColor]
+        let hash = sourceName.unicodeScalars.reduce(0) { ($0 &* 31) &+ Int($1.value) }
+        return fallbacks[abs(hash) % fallbacks.count]
+    }
+}
 
 struct StatsActivityBarChartCard: View {
     @Environment(\.appLanguage) private var lang
@@ -10,14 +57,38 @@ struct StatsActivityBarChartCard: View {
 
     @State private var granularity: StatsTimeGranularity = .hourly
     @State private var selectedDate: Date?
+    @State private var selectedSourceFilter: String?
     @Namespace private var granularityNamespace
 
     private var activeBuckets: [StepTimeBucket] {
         snapshot.buckets(for: granularity)
     }
 
+    private var orderedSources: [String] {
+        let detected = snapshot.orderedSources(for: granularity)
+        if !detected.isEmpty {
+            return detected
+        }
+        return activeBuckets.contains { $0.steps > 0 } ? [Bundle.main.appName] : []
+    }
+
+    private var effectiveSourceFilter: String? {
+        guard let selectedSourceFilter, orderedSources.contains(selectedSourceFilter) else {
+            return nil
+        }
+        return selectedSourceFilter
+    }
+
+    private var stackedSegments: [StepStackedSegment] {
+        snapshot.stackedSegments(
+            for: granularity,
+            filteredSource: effectiveSourceFilter,
+            fallbackSourceName: Bundle.main.appName
+        )
+    }
+
     private var maxBucketSteps: Double {
-        activeBuckets.map(\.steps).max() ?? 0
+        activeBuckets.map { bucketDisplayTotal($0) }.max() ?? 0
     }
 
     private var hasAnyActivity: Bool {
@@ -32,7 +103,9 @@ struct StatsActivityBarChartCard: View {
     }
 
     private var peakBucket: StepTimeBucket? {
-        activeBuckets.filter { $0.steps > 0 }.max { $0.steps < $1.steps }
+        activeBuckets
+            .filter { bucketDisplayTotal($0) > 0 }
+            .max { bucketDisplayTotal($0) < bucketDisplayTotal($1) }
     }
 
     private var barWidth: MarkDimension {
@@ -45,33 +118,45 @@ struct StatsActivityBarChartCard: View {
 
     private var barCornerRadius: CGFloat {
         switch granularity {
-        case .hourly: return 3.5
-        case .lastHourMinutes: return 5
-        case .sevenDays: return 7
+        case .hourly: return 3
+        case .lastHourMinutes: return 4.5
+        case .sevenDays: return 6
         }
     }
 
     private var calloutText: String {
         if let selected = selectedBucket {
             let rangeText = bucketRangeLabel(for: selected.date)
-            let stepsText = L10n.stepsCount(Int(selected.steps.rounded()), language: lang)
+            let stepsValue = Int(bucketDisplayTotal(selected).rounded())
+            let stepsText = L10n.stepsCount(stepsValue, language: lang)
             return "\(rangeText) · \(stepsText)"
         }
         switch granularity {
         case .hourly, .lastHourMinutes:
             if let peak = peakBucket {
-                return L10n.peakCallout(
-                    timeLabel: bucketShortLabel(for: peak.date),
-                    steps: Int(peak.steps.rounded()),
-                    language: lang
-                )
+                let prefix = effectiveSourceFilter.map { "\($0) · " } ?? ""
+                return prefix
+                    + L10n.peakCallout(
+                        timeLabel: bucketShortLabel(for: peak.date),
+                        steps: Int(bucketDisplayTotal(peak).rounded()),
+                        language: lang
+                    )
             }
             return lang.str(.noActivityInRange)
         case .sevenDays:
             if hasAnyActivity {
-                return L10n.weeklyAverageCallout(snapshot.weeklyAverageSteps, language: lang)
+                let avg = snapshot.weeklyAverageSteps(forSource: effectiveSourceFilter)
+                let prefix = effectiveSourceFilter.map { "\($0) · " } ?? ""
+                return prefix + L10n.weeklyAverageCallout(avg, language: lang)
             }
             return lang.str(.noActivityInRange)
+        }
+    }
+
+    private var selectedBucketSlices: [StepSourceSlice] {
+        guard let selected = selectedBucket else { return [] }
+        return selected.sourceBreakdown.filter { slice in
+            slice.steps > 0 && (effectiveSourceFilter == nil || slice.sourceName == effectiveSourceFilter)
         }
     }
 
@@ -100,39 +185,68 @@ struct StatsActivityBarChartCard: View {
                         .strokeBorder(AppTheme.border, lineWidth: 1)
                 )
 
-                // Active / Peak Summary Callout Pill
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(hasAnyActivity ? AppTheme.accent : AppTheme.mutedInk.opacity(0.4))
-                        .frame(width: 6, height: 6)
-                    Text(calloutText)
-                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(selectedBucket != nil ? AppTheme.accent : AppTheme.ink)
-                        .lineLimit(1)
-                        .accessibilityIdentifier("stats.activityChart.callout")
-                    Spacer()
+                // Active / Peak Summary Callout Banner (+ per-source scrub breakdown)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(
+                                effectiveSourceFilter.map {
+                                    StatsSourcePalette.color(for: $0, appName: Bundle.main.appName)
+                                } ?? (hasAnyActivity ? AppTheme.accent : AppTheme.mutedInk.opacity(0.4))
+                            )
+                            .frame(width: 6, height: 6)
+                        Text(calloutText)
+                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(selectedBucket != nil ? AppTheme.accent : AppTheme.ink)
+                            .lineLimit(1)
+                            .accessibilityIdentifier("stats.activityChart.callout")
+                        Spacer()
+                    }
+
+                    if selectedBucketSlices.count > 1 {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(selectedBucketSlices) { slice in
+                                    HStack(spacing: 4) {
+                                        Circle()
+                                            .fill(
+                                                StatsSourcePalette.color(
+                                                    for: slice.sourceName,
+                                                    appName: Bundle.main.appName
+                                                )
+                                            )
+                                            .frame(width: 6, height: 6)
+                                        Text("\(slice.sourceName) \(Int(slice.steps.rounded()).formatted(.number))")
+                                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                                            .monospacedDigit()
+                                            .foregroundStyle(AppTheme.mutedInk)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 .padding(.horizontal, 11)
-                .padding(.vertical, 6)
+                .padding(.vertical, 7)
                 .background(
-                    Capsule()
-                        .fill(selectedBucket != nil ? AppTheme.accent.opacity(0.11) : AppTheme.subtleFill)
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(selectedBucket != nil ? AppTheme.accent.opacity(0.10) : AppTheme.subtleFill)
                 )
 
-                // Interactive Swift Charts Bar Chart
+                // Interactive Stacked Bar Chart Categorized by Data Source
                 ZStack {
                     Chart {
-                        ForEach(activeBuckets) { bucket in
-                            let isHighlighted = selectedBucket?.id == bucket.id
-                            let isPeak = selectedBucket == nil && peakBucket?.id == bucket.id && bucket.steps > 0
+                        ForEach(stackedSegments) { segment in
+                            let isDimmed = selectedBucket != nil && selectedBucket?.id != segment.date
                             BarMark(
-                                x: .value("Time", bucket.date),
-                                y: .value("Steps", bucket.steps),
+                                x: .value("Time", segment.date),
+                                y: .value("Steps", segment.steps),
                                 width: barWidth
                             )
                             .cornerRadius(barCornerRadius)
-                            .foregroundStyle(barFill(isHighlighted: isHighlighted, isPeak: isPeak))
+                            .foregroundStyle(by: .value("Source", segment.sourceName))
+                            .opacity(isDimmed ? 0.30 : 1.0)
                         }
 
                         if granularity == .sevenDays && enableDailyLimit && dailyStepLimit > 0 {
@@ -155,7 +269,15 @@ struct StatsActivityBarChartCard: View {
                                 .foregroundStyle(AppTheme.accent.opacity(0.55))
                         }
                     }
+                    .chartForegroundStyleScale(
+                        domain: orderedSources,
+                        range: orderedSources.map {
+                            StatsSourcePalette.color(for: $0, appName: Bundle.main.appName)
+                        }
+                    )
+                    .chartLegend(.hidden)
                     .chartXSelection(value: $selectedDate)
+                    .chartXScale(domain: xAxisDomain)
                     .chartYScale(domain: 0...chartYAxisMax)
                     .chartXAxis {
                         xAxisContent
@@ -189,6 +311,43 @@ struct StatsActivityBarChartCard: View {
                     }
                 }
 
+                // Color-Coded Source Legend & Filter Pills
+                if !orderedSources.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            if orderedSources.count > 1 {
+                                sourceFilterChip(
+                                    title: lang.str(.allSources),
+                                    color: AppTheme.ink,
+                                    isSelected: effectiveSourceFilter == nil,
+                                    identifier: "stats.chart.source.all"
+                                ) {
+                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                                        selectedSourceFilter = nil
+                                    }
+                                }
+                            }
+
+                            ForEach(orderedSources, id: \.self) { sourceName in
+                                let tint = StatsSourcePalette.color(for: sourceName, appName: Bundle.main.appName)
+                                let isSelected = effectiveSourceFilter == sourceName
+                                sourceFilterChip(
+                                    title: sourceName,
+                                    color: tint,
+                                    isSelected: isSelected || orderedSources.count == 1,
+                                    identifier: "stats.chart.source.\(sourceName.lowercased())"
+                                ) {
+                                    guard orderedSources.count > 1 else { return }
+                                    withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                                        selectedSourceFilter = isSelected ? nil : sourceName
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.vertical, 1)
+                    }
+                }
+
                 if hasAnyActivity {
                     HStack(spacing: 5) {
                         Image(systemName: "hand.tap")
@@ -203,28 +362,66 @@ struct StatsActivityBarChartCard: View {
         }
     }
 
+    private func sourceFilterChip(
+        title: String,
+        color: Color,
+        isSelected: Bool,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 7, height: 7)
+                Text(title)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(isSelected ? AppTheme.ink : AppTheme.mutedInk)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(
+                Capsule()
+                    .fill(isSelected ? color.opacity(0.14) : AppTheme.subtleFill)
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(isSelected ? color.opacity(0.45) : AppTheme.border, lineWidth: 0.9)
+            )
+        }
+        .buttonStyle(ScalePressButtonStyle())
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func bucketDisplayTotal(_ bucket: StepTimeBucket) -> Double {
+        if let filter = effectiveSourceFilter {
+            return bucket.steps(forSource: filter)
+        }
+        let breakdownSum = bucket.sourceBreakdown.reduce(0.0) { $0 + $1.steps }
+        return breakdownSum > 0 ? breakdownSum : bucket.steps
+    }
+
+    private var xAxisDomain: ClosedRange<Date> {
+        guard let first = activeBuckets.first?.date, let last = activeBuckets.last?.date, first <= last else {
+            let now = Date()
+            return now...now.addingTimeInterval(3600)
+        }
+        let pad: TimeInterval
+        switch granularity {
+        case .hourly: pad = 1800
+        case .lastHourMinutes: pad = 150
+        case .sevenDays: pad = 43_200
+        }
+        return first.addingTimeInterval(-pad)...last.addingTimeInterval(pad)
+    }
+
     private var chartYAxisMax: Double {
         let baseMax = max(100, maxBucketSteps * 1.15)
         if granularity == .sevenDays && enableDailyLimit && dailyStepLimit > 0 {
             return max(baseMax, Double(dailyStepLimit) * 1.12)
         }
         return baseMax
-    }
-
-    private func barFill(isHighlighted: Bool, isPeak: Bool) -> AnyShapeStyle {
-        if isHighlighted || isPeak {
-            return AnyShapeStyle(
-                LinearGradient(
-                    colors: [AppTheme.accent, AppTheme.accentSecondary],
-                    startPoint: .bottom,
-                    endPoint: .top
-                )
-            )
-        }
-        if selectedBucket != nil {
-            return AnyShapeStyle(AppTheme.accent.opacity(0.24))
-        }
-        return AnyShapeStyle(AppTheme.accent.opacity(0.50))
     }
 
     @AxisContentBuilder

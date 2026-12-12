@@ -484,7 +484,7 @@ final class LiveHealthStepStore: HealthStepStore {
             let query = HKStatisticsCollectionQuery(
                 quantityType: stepType,
                 quantitySamplePredicate: predicate,
-                options: .cumulativeSum,
+                options: [.cumulativeSum, .separateBySource],
                 anchorDate: start,
                 intervalComponents: interval
             )
@@ -493,7 +493,33 @@ final class LiveHealthStepStore: HealthStepStore {
                 if error == nil, let collection {
                     collection.enumerateStatistics(from: start, to: lastBucketStart) { statistics, _ in
                         let value = statistics.sumQuantity()?.doubleValue(for: .count()) ?? 0
-                        buckets.append(StepTimeBucket(date: statistics.startDate, steps: value))
+                        var bySource: [String: Double] = [:]
+                        if let sources = statistics.sources {
+                            for source in sources {
+                                if let qty = statistics.sumQuantity(for: source) {
+                                    let srcValue = qty.doubleValue(for: .count())
+                                    if srcValue > 0 {
+                                        bySource[source.name, default: 0] += srcValue
+                                    }
+                                }
+                            }
+                        }
+                        let slices =
+                            bySource
+                            .map { StepSourceSlice(sourceName: $0.key, steps: $0.value) }
+                            .sorted { lhs, rhs in
+                                if lhs.steps == rhs.steps {
+                                    return lhs.sourceName < rhs.sourceName
+                                }
+                                return lhs.steps > rhs.steps
+                            }
+                        buckets.append(
+                            StepTimeBucket(
+                                date: statistics.startDate,
+                                steps: value,
+                                sourceBreakdown: slices
+                            )
+                        )
                     }
                 }
                 Task { @MainActor in
@@ -510,11 +536,18 @@ final class LiveHealthStepStore: HealthStepStore {
     @MainActor
     final class InMemoryHealthStepStore: HealthStepStore {
         var isAvailable: Bool = true
-        private var entries: [(date: Date, steps: Double)] = []
+        private var entries: [TimestampedStepEntry] = []
         private let appSourceName: String
 
-        init(initialEntries: [Double] = [], appSourceName: String = "GaitFit", now: Date = Date()) {
-            self.entries = initialEntries.map { (date: now, steps: $0) }
+        init(
+            initialEntries: [Double] = [],
+            externalEntries: [TimestampedStepEntry] = [],
+            appSourceName: String = "GaitFit",
+            now: Date = Date()
+        ) {
+            self.entries =
+                initialEntries.map { TimestampedStepEntry(date: now, steps: $0, sourceName: appSourceName) }
+                + externalEntries
             self.appSourceName = appSourceName
         }
 
@@ -524,7 +557,7 @@ final class LiveHealthStepStore: HealthStepStore {
             _ steps: Double,
             completion: @escaping @MainActor (Bool, String) -> Void
         ) {
-            entries.append((date: Date(), steps: steps))
+            entries.append(TimestampedStepEntry(date: Date(), steps: steps, sourceName: appSourceName))
             completion(true, L10n.stepsAdded(Int(steps.rounded())))
         }
 
@@ -532,7 +565,8 @@ final class LiveHealthStepStore: HealthStepStore {
             _ stepsToRemove: Double,
             completion: @escaping @MainActor (DeductOutcome) -> Void
         ) {
-            guard !entries.isEmpty else {
+            let hasAppEntries = entries.contains { $0.sourceName == appSourceName }
+            guard hasAppEntries else {
                 completion(
                     DeductOutcome(
                         success: false,
@@ -545,15 +579,19 @@ final class LiveHealthStepStore: HealthStepStore {
 
             var removed: Double = 0
             var lastDate = Date()
-            while !entries.isEmpty && removed < stepsToRemove {
-                let popped = entries.removeLast()
+            while removed < stepsToRemove,
+                let lastIndex = entries.lastIndex(where: { $0.sourceName == appSourceName })
+            {
+                let popped = entries.remove(at: lastIndex)
                 removed += popped.steps
                 lastDate = popped.date
             }
 
             let excess = removed - stepsToRemove
             if excess > 0.5 {
-                entries.append((date: lastDate, steps: excess.rounded()))
+                entries.append(
+                    TimestampedStepEntry(date: lastDate, steps: excess.rounded(), sourceName: appSourceName)
+                )
                 completion(
                     DeductOutcome(
                         success: true,
@@ -585,8 +623,16 @@ final class LiveHealthStepStore: HealthStepStore {
             completion: @escaping @MainActor (TodayStepStats) -> Void
         ) {
             let todayStart = Calendar.current.startOfDay(for: Date())
-            let total = entries.filter { $0.date >= todayStart }.reduce(0) { $0 + $1.steps }
-            let sources = total > 0 ? [StepSourceStat(name: appSourceName, steps: total)] : []
+            var bySource: [String: Double] = [:]
+            for entry in entries where entry.date >= todayStart {
+                bySource[entry.sourceName, default: 0] += entry.steps
+            }
+            let sources =
+                bySource
+                .filter { $0.value > 0 }
+                .map { StepSourceStat(name: $0.key, steps: $0.value) }
+                .sorted { $0.steps > $1.steps }
+            let total = sources.reduce(0) { $0 + $1.steps }
             completion(TodayStepStats(totalSteps: total, sources: sources))
         }
 
@@ -595,19 +641,17 @@ final class LiveHealthStepStore: HealthStepStore {
         ) {
             let now = Date()
             let calendar = Calendar.current
-            let todayStart = calendar.startOfDay(for: now)
-            let total = entries.filter { $0.date >= todayStart }.reduce(0) { $0 + $1.steps }
-            let sources = total > 0 ? [StepSourceStat(name: appSourceName, steps: total)] : []
             let buckets = StepAnalyticsBuilder.buildBuckets(from: entries, now: now, calendar: calendar)
-
-            completion(
-                StepAnalyticsSnapshot(
-                    todayStats: TodayStepStats(totalSteps: total, sources: sources),
-                    hourlyBuckets: buckets.hourly,
-                    recentMinuteBuckets: buckets.recentMinutes,
-                    weeklyBuckets: buckets.weekly
+            fetchTodayStepStats { stats in
+                completion(
+                    StepAnalyticsSnapshot(
+                        todayStats: stats,
+                        hourlyBuckets: buckets.hourly,
+                        recentMinuteBuckets: buckets.recentMinutes,
+                        weeklyBuckets: buckets.weekly
+                    )
                 )
-            )
+            }
         }
     }
 #endif

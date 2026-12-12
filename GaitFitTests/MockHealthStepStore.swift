@@ -122,7 +122,10 @@ final class MockHealthStepStore: HealthStepStore {
             return
         }
         let now = Date()
-        let timestamped = entries.map { (date: now, steps: $0) }
+        var timestamped = entries.map { TimestampedStepEntry(date: now, steps: $0, sourceName: "GaitFit") }
+        for (sourceName, steps) in externalSourceSteps where steps > 0 {
+            timestamped.append(TimestampedStepEntry(date: now, steps: steps, sourceName: sourceName))
+        }
         let buckets = StepAnalyticsBuilder.buildBuckets(from: timestamped, now: now)
         fetchTodayStepStats { stats in
             completion(
