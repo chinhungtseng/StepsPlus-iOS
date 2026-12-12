@@ -64,10 +64,7 @@ final class LiveHealthStepStore: HealthStepStore {
         let alreadyRequested = write ? hasRequestedWriteAuth : (hasRequestedReadAuth || hasRequestedWriteAuth)
         if alreadyRequested {
             if write && healthStore.authorizationStatus(for: stepType) == .sharingDenied {
-                completion(
-                    false,
-                    "HealthKit write permission is denied. Enable it in Settings > Health > Data Access."
-                )
+                completion(false, L10n.string(.errorHealthKitDenied))
                 return
             }
             completion(true, nil)
@@ -89,10 +86,7 @@ final class LiveHealthStepStore: HealthStepStore {
                 }
 
                 if write && self.healthStore.authorizationStatus(for: stepType) == .sharingDenied {
-                    completion(
-                        false,
-                        "HealthKit write permission is denied. Enable it in Settings > Health > Data Access."
-                    )
+                    completion(false, L10n.string(.errorHealthKitDenied))
                     return
                 }
                 completion(true, nil)
@@ -125,11 +119,11 @@ final class LiveHealthStepStore: HealthStepStore {
                 let errorDesc = error?.localizedDescription
                 Task { @MainActor in
                     if success {
-                        completion(true, "\(Int(steps.rounded()).formatted(.number)) steps added")
+                        completion(true, L10n.stepsAdded(Int(steps.rounded())))
                     } else if let errorDesc {
-                        completion(false, "Error: \(errorDesc)")
+                        completion(false, L10n.errorPrefix(errorDesc))
                     } else {
-                        completion(false, "Failed to save steps to HealthKit.")
+                        completion(false, L10n.string(.errorHealthKitSaveFailed))
                     }
                 }
             }
@@ -227,7 +221,7 @@ final class LiveHealthStepStore: HealthStepStore {
                         DeductOutcome(
                             success: false,
                             actualDeducted: 0,
-                            message: "No past \(Bundle.main.appName) entries found to delete."
+                            message: L10n.noPastEntries(appName: Bundle.main.appName)
                         )
                     )
                     return
@@ -269,7 +263,7 @@ final class LiveHealthStepStore: HealthStepStore {
                                     DeductOutcome(
                                         success: true,
                                         actualDeducted: stepsToRemove,
-                                        message: "Deducted \(Int(stepsToRemove.rounded()).formatted(.number)) steps"
+                                        message: L10n.deductedSteps(Int(stepsToRemove.rounded()))
                                     )
                                 )
                             } catch {
@@ -277,7 +271,7 @@ final class LiveHealthStepStore: HealthStepStore {
                                     DeductOutcome(
                                         success: true,
                                         actualDeducted: stepsFound,
-                                        message: "Deducted ~\(Int(stepsFound.rounded()).formatted(.number)) steps"
+                                        message: L10n.deductedSteps(Int(stepsFound.rounded()), approximate: true)
                                     )
                                 )
                             }
@@ -286,7 +280,7 @@ final class LiveHealthStepStore: HealthStepStore {
                                 DeductOutcome(
                                     success: true,
                                     actualDeducted: stepsFound,
-                                    message: "Deducted \(Int(stepsFound.rounded()).formatted(.number)) steps"
+                                    message: L10n.deductedSteps(Int(stepsFound.rounded()))
                                 )
                             )
                         }
@@ -426,7 +420,7 @@ final class LiveHealthStepStore: HealthStepStore {
             completion: @escaping @MainActor (Bool, String) -> Void
         ) {
             entries.append(steps)
-            completion(true, "\(Int(steps.rounded()).formatted(.number)) steps added")
+            completion(true, L10n.stepsAdded(Int(steps.rounded())))
         }
 
         func deductAppSteps(
@@ -438,7 +432,7 @@ final class LiveHealthStepStore: HealthStepStore {
                     DeductOutcome(
                         success: false,
                         actualDeducted: 0,
-                        message: "No past \(appSourceName) entries found to delete."
+                        message: L10n.noPastEntries(appName: appSourceName)
                     )
                 )
                 return
@@ -456,7 +450,7 @@ final class LiveHealthStepStore: HealthStepStore {
                     DeductOutcome(
                         success: true,
                         actualDeducted: stepsToRemove,
-                        message: "Deducted \(Int(stepsToRemove.rounded()).formatted(.number)) steps"
+                        message: L10n.deductedSteps(Int(stepsToRemove.rounded()))
                     )
                 )
             } else {
@@ -464,7 +458,7 @@ final class LiveHealthStepStore: HealthStepStore {
                     DeductOutcome(
                         success: true,
                         actualDeducted: removed,
-                        message: "Deducted \(Int(removed.rounded()).formatted(.number)) steps"
+                        message: L10n.deductedSteps(Int(removed.rounded()))
                     )
                 )
             }

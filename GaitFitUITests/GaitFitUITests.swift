@@ -325,4 +325,55 @@ final class GaitFitUITests: XCTestCase {
         expectation(for: updatedLimitPredicate, evaluatedWith: limitValue)
         waitForExpectations(timeout: uiTimeout)
     }
+
+    @MainActor
+    func testSettingsLanguageDropdownSwitchesAllLanguages() {
+        let app = launchApp()
+        app.tabBars.buttons["Settings"].tap()
+
+        // Default language must be English
+        let settingsTitle = app.staticTexts["settings.title"]
+        XCTAssertTrue(settingsTitle.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(settingsTitle.label, "Settings")
+
+        let languageMenu = app.buttons["settings.language.menu"]
+        XCTAssertTrue(languageMenu.waitForExistence(timeout: uiTimeout))
+
+        // Switch to 繁體中文 via dropdown
+        languageMenu.tap()
+        let zhOption = app.buttons["繁體中文"]
+        XCTAssertTrue(zhOption.waitForExistence(timeout: uiTimeout))
+        zhOption.tap()
+
+        expectation(for: NSPredicate(format: "label == %@", "設定"), evaluatedWith: settingsTitle)
+        waitForExpectations(timeout: uiTimeout)
+        XCTAssertTrue(app.tabBars.buttons["快速"].waitForExistence(timeout: uiTimeout))
+
+        // Switch to 日本語 via dropdown
+        languageMenu.tap()
+        let jaOption = app.buttons["日本語"]
+        XCTAssertTrue(jaOption.waitForExistence(timeout: uiTimeout))
+        jaOption.tap()
+
+        XCTAssertTrue(app.tabBars.buttons["クイック"].waitForExistence(timeout: uiTimeout))
+
+        // Switch to 한국어 via dropdown
+        languageMenu.tap()
+        let koOption = app.buttons["한국어"]
+        XCTAssertTrue(koOption.waitForExistence(timeout: uiTimeout))
+        koOption.tap()
+
+        expectation(for: NSPredicate(format: "label == %@", "설정"), evaluatedWith: settingsTitle)
+        waitForExpectations(timeout: uiTimeout)
+        XCTAssertTrue(app.tabBars.buttons["빠른 입력"].waitForExistence(timeout: uiTimeout))
+
+        // Switch back to English via dropdown
+        languageMenu.tap()
+        let enOption = app.buttons["English"]
+        XCTAssertTrue(enOption.waitForExistence(timeout: uiTimeout))
+        enOption.tap()
+
+        expectation(for: NSPredicate(format: "label == %@", "Settings"), evaluatedWith: settingsTitle)
+        waitForExpectations(timeout: uiTimeout)
+    }
 }

@@ -4,6 +4,11 @@ import UserNotifications
 @main
 struct GaitFitApp: App {
     @AppStorage(AppSettingsKey.isDarkMode) private var isDarkMode = false
+    @AppStorage(AppSettingsKey.appLanguage) private var appLanguageCode = AppLanguage.defaultLanguage.rawValue
+
+    private var activeLanguage: AppLanguage {
+        AppLanguage.resolved(from: appLanguageCode)
+    }
 
     init() {
         UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
@@ -20,6 +25,8 @@ struct GaitFitApp: App {
         WindowGroup {
             RootTabView()
                 .preferredColorScheme(isDarkMode ? .dark : .light)
+                .environment(\.appLanguage, activeLanguage)
+                .environment(\.locale, activeLanguage.locale)
         }
     }
 
@@ -27,6 +34,7 @@ struct GaitFitApp: App {
         private static func configureUITestingEnvironment(arguments: [String]) {
             let defaults = UserDefaults.standard
             defaults.removeObject(forKey: AppSettingsKey.isDarkMode)
+            defaults.removeObject(forKey: AppSettingsKey.appLanguage)
             defaults.removeObject(forKey: AppSettingsKey.enableDailyLimit)
             defaults.removeObject(forKey: AppSettingsKey.dailyStepLimit)
             defaults.removeObject(forKey: AppSettingsKey.maxSingleInjection)

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct QuickPresetEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.appLanguage) private var lang
 
     let editingAmount: Int?
     let maxAmount: Int
@@ -36,10 +37,10 @@ struct QuickPresetEditorSheet: View {
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 18) {
                         VStack(alignment: .leading, spacing: 8) {
-                            SectionHeaderLabel(title: "Preset Step Count")
+                            SectionHeaderLabel(title: lang.str(.presetStepCount))
 
                             HStack(spacing: 8) {
-                                TextField("e.g. 2500", text: $amountText)
+                                TextField(lang.str(.presetAmountPlaceholder), text: $amountText)
                                     .keyboardType(.numberPad)
                                     .focused($isFieldFocused)
                                     .font(.system(size: 28, weight: .bold, design: .rounded))
@@ -47,7 +48,7 @@ struct QuickPresetEditorSheet: View {
                                     .foregroundStyle(AppTheme.ink)
                                     .accessibilityIdentifier("quick.presetEditor.amountField")
 
-                                Text("steps")
+                                Text(lang.str(.stepsUnit))
                                     .font(.system(size: 15, weight: .medium))
                                     .foregroundStyle(AppTheme.mutedInk)
                             }
@@ -63,7 +64,7 @@ struct QuickPresetEditorSheet: View {
                             )
 
                             Text(
-                                "Valid range: 1 – \(maxAmount.formatted(.number)) steps."
+                                L10n.validRangeSteps(lower: 1, upper: maxAmount, clamped: false, language: lang)
                             )
                             .font(.system(size: 12))
                             .foregroundStyle(AppTheme.mutedInk)
@@ -72,9 +73,8 @@ struct QuickPresetEditorSheet: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
                                 ForEach(suggestions, id: \.self) { option in
-                                    let isSelected =
-                                        amountText.trimmingCharacters(in: .whitespacesAndNewlines)
-                                        == String(option)
+                                    let trimmed = amountText.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    let isSelected = trimmed == String(option)
                                     Button {
                                         amountText = String(option)
                                         validationError = nil
@@ -112,7 +112,7 @@ struct QuickPresetEditorSheet: View {
                         Button {
                             submit()
                         } label: {
-                            Text(editingAmount == nil ? "Add Preset" : "Save Changes")
+                            Text(editingAmount == nil ? lang.str(.addPreset) : lang.str(.saveChanges))
                                 .font(.system(size: 16, weight: .bold, design: .rounded))
                                 .foregroundStyle(canSubmit ? Color.white : AppTheme.mutedInk)
                                 .frame(maxWidth: .infinity)
@@ -134,15 +134,15 @@ struct QuickPresetEditorSheet: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle(editingAmount == nil ? "New Quick Preset" : "Edit Quick Preset")
+            .navigationTitle(editingAmount == nil ? lang.str(.newQuickPreset) : lang.str(.editQuickPreset))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(lang.str(.cancel)) { dismiss() }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Done") { isFieldFocused = false }
+                    Button(lang.str(.done)) { isFieldFocused = false }
                         .fontWeight(.semibold)
                 }
             }

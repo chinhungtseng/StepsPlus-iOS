@@ -48,15 +48,15 @@ nonisolated enum WalkPresetValidationError: LocalizedError, Equatable, Sendable 
     var errorDescription: String? {
         switch self {
         case .emptyTitle:
-            return "Enter a preset title."
+            return L10n.string(.errorEmptyTitle)
         case .titleTooLong(let max):
-            return "Preset title must be \(max) characters or fewer."
+            return L10n.walkPresetTitleTooLong(max)
         case .invalidDuration(let range):
-            return "Duration must be between \(range.lowerBound) and \(range.upperBound) minutes."
+            return L10n.walkPresetInvalidDuration(range)
         case .invalidPace(let range):
-            return "Pace must be between \(range.lowerBound) and \(range.upperBound) steps/min."
+            return L10n.walkPresetInvalidPace(range)
         case .presetLimitReached(let max):
-            return "You can save up to \(max) presets."
+            return L10n.walkPresetCapReached(max)
         }
     }
 }

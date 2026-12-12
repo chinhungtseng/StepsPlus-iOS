@@ -2,6 +2,7 @@ import SwiftUI
 
 struct WalkPresetEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.appLanguage) private var lang
 
     let editingPreset: WalkPreset?
     let onSave:
@@ -27,7 +28,9 @@ struct WalkPresetEditorSheet: View {
         defaultMinutes: String = "30",
         defaultPace: String = "100",
         onSave:
-            @escaping (_ name: String, _ icon: String, _ minutesText: String, _ paceText: String) -> Result<
+            @escaping (
+                _ name: String, _ icon: String, _ minutesText: String, _ paceText: String
+            ) -> Result<
                 WalkPreset, WalkPresetValidationError
             >
     ) {
@@ -56,9 +59,9 @@ struct WalkPresetEditorSheet: View {
                     VStack(alignment: .leading, spacing: 18) {
                         // Title input
                         VStack(alignment: .leading, spacing: 8) {
-                            SectionHeaderLabel(title: "Preset Title")
+                            SectionHeaderLabel(title: lang.str(.presetTitleHeader))
 
-                            TextField("e.g. Evening Walk", text: $titleText)
+                            TextField(lang.str(.presetTitlePlaceholder), text: $titleText)
                                 .focused($focusedField, equals: .title)
                                 .textInputAutocapitalization(.words)
                                 .autocorrectionDisabled()
@@ -79,7 +82,7 @@ struct WalkPresetEditorSheet: View {
 
                         // Icon selector
                         VStack(alignment: .leading, spacing: 8) {
-                            SectionHeaderLabel(title: "Icon")
+                            SectionHeaderLabel(title: lang.str(.iconHeader))
 
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 10) {
@@ -119,13 +122,13 @@ struct WalkPresetEditorSheet: View {
 
                         // Duration & Pace inputs
                         VStack(alignment: .leading, spacing: 8) {
-                            SectionHeaderLabel(title: "Walk Parameters")
+                            SectionHeaderLabel(title: lang.str(.walkParametersHeader))
 
                             VStack(spacing: 0) {
                                 HStack {
                                     HStack(spacing: 10) {
                                         IconBadge(systemName: "clock", tint: AppTheme.accent, size: 30)
-                                        Text("Duration")
+                                        Text(lang.str(.duration))
                                             .font(.system(size: 15, weight: .medium))
                                             .foregroundStyle(AppTheme.ink)
                                     }
@@ -139,7 +142,7 @@ struct WalkPresetEditorSheet: View {
                                             .monospacedDigit()
                                             .frame(width: 68)
                                             .accessibilityIdentifier("autowalk.presetEditor.durationField")
-                                        Text("min")
+                                        Text(lang.str(.minUnit))
                                             .font(.system(size: 13, weight: .medium))
                                             .foregroundStyle(AppTheme.mutedInk)
                                     }
@@ -161,7 +164,7 @@ struct WalkPresetEditorSheet: View {
                                             tint: AppTheme.accentSecondary,
                                             size: 30
                                         )
-                                        Text("Pace")
+                                        Text(lang.str(.pace))
                                             .font(.system(size: 15, weight: .medium))
                                             .foregroundStyle(AppTheme.ink)
                                     }
@@ -175,7 +178,7 @@ struct WalkPresetEditorSheet: View {
                                             .monospacedDigit()
                                             .frame(width: 68)
                                             .accessibilityIdentifier("autowalk.presetEditor.paceField")
-                                        Text("spm")
+                                        Text(lang.str(.spmUnit))
                                             .font(.system(size: 13, weight: .medium))
                                             .foregroundStyle(AppTheme.mutedInk)
                                     }
@@ -191,11 +194,11 @@ struct WalkPresetEditorSheet: View {
                                 Divider().overlay(AppTheme.hairline)
 
                                 HStack {
-                                    Text("Estimated Total")
+                                    Text(lang.str(.estimatedTotal))
                                         .font(.system(size: 14, weight: .medium))
                                         .foregroundStyle(AppTheme.mutedInk)
                                     Spacer()
-                                    Text("\(previewSteps.formatted(.number)) steps")
+                                    Text(L10n.stepsCount(previewSteps, language: lang))
                                         .font(.system(size: 15, weight: .bold, design: .rounded))
                                         .monospacedDigit()
                                         .foregroundStyle(previewSteps > 0 ? AppTheme.accent : AppTheme.mutedInk)
@@ -216,7 +219,7 @@ struct WalkPresetEditorSheet: View {
                         Button {
                             submit()
                         } label: {
-                            Text(editingPreset == nil ? "Add Preset" : "Save Changes")
+                            Text(editingPreset == nil ? lang.str(.addPreset) : lang.str(.saveChanges))
                                 .font(.system(size: 16, weight: .bold, design: .rounded))
                                 .foregroundStyle(canSubmit ? Color.white : AppTheme.mutedInk)
                                 .frame(maxWidth: .infinity)
@@ -238,15 +241,15 @@ struct WalkPresetEditorSheet: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
             }
-            .navigationTitle(editingPreset == nil ? "New Preset" : "Edit Preset")
+            .navigationTitle(editingPreset == nil ? lang.str(.newPreset) : lang.str(.editPresetTitle))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(lang.str(.cancel)) { dismiss() }
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Done") { focusedField = nil }
+                    Button(lang.str(.done)) { focusedField = nil }
                         .fontWeight(.semibold)
                 }
             }

@@ -365,7 +365,9 @@ final class AutoWalkManager {
                         )
                         self.saveCheckpoint(isRunning: true)
                         self.stopWalk()
-                        self.alertMessage = result.message ?? "Failed to inject steps."
+                        self.alertMessage =
+                            result.message
+                            ?? L10n.string(.failedInjectSteps, defaults: self.defaults)
                         self.showAlert = true
                     }
                 }
@@ -501,9 +503,10 @@ final class AutoWalkManager {
 
     private func triggerCompletionBanner(steps: Int, minutes: String) {
         guard notificationsEnabled else { return }
+        let lang = AppLanguage.current(from: defaults)
         let content = UNMutableNotificationContent()
-        content.title = "Auto Walk Complete!"
-        content.body = "Successfully added \(steps.formatted(.number)) steps over \(minutes) minutes."
+        content.title = lang.str(.autoWalkCompleteTitle)
+        content.body = L10n.autoWalkCompleteBody(steps: steps, minutes: minutes, language: lang)
         content.sound = UNNotificationSound.default
 
         let request = UNNotificationRequest(

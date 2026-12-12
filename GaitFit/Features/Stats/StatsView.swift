@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct StatsView: View {
+    @Environment(\.appLanguage) private var lang
     private var stepManager = StepManager.shared
 
     @AppStorage(AppSettingsKey.enableDailyLimit) private var enableDailyLimit = true
@@ -44,12 +45,16 @@ struct StatsView: View {
             VStack(spacing: 0) {
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Today")
+                        Text(lang.str(.statsTodayTitle))
                             .font(.system(size: 32, weight: .bold, design: .rounded))
                             .foregroundStyle(AppTheme.ink)
-                        Text(Date.now.formatted(date: .abbreviated, time: .omitted))
-                            .font(.system(size: 14))
-                            .foregroundStyle(AppTheme.mutedInk)
+                        Text(
+                            Date.now.formatted(
+                                Date.FormatStyle(date: .abbreviated, time: .omitted).locale(lang.locale)
+                            )
+                        )
+                        .font(.system(size: 14))
+                        .foregroundStyle(AppTheme.mutedInk)
                     }
 
                     Spacer()
@@ -76,7 +81,7 @@ struct StatsView: View {
                     }
                     .buttonStyle(ScalePressButtonStyle())
                     .disabled(isRefreshing)
-                    .accessibilityLabel("Refresh Today's Steps")
+                    .accessibilityLabel(lang.str(.refreshTodaySteps))
                     .accessibilityIdentifier("stats.refreshButton")
                 }
                 .padding(.horizontal, 20)
@@ -88,7 +93,7 @@ struct StatsView: View {
                     VStack(spacing: 12) {
                         ProgressView()
                             .tint(AppTheme.accent)
-                        Text("Loading HealthKit data…")
+                        Text(lang.str(.loadingHealthData))
                             .font(.system(size: 14))
                             .foregroundStyle(AppTheme.mutedInk)
                     }
@@ -99,7 +104,7 @@ struct StatsView: View {
                             VStack(alignment: .leading, spacing: 16) {
                                 HStack(alignment: .center, spacing: 16) {
                                     VStack(alignment: .leading, spacing: 8) {
-                                        SectionHeaderLabel(title: "Apple Health Total")
+                                        SectionHeaderLabel(title: lang.str(.appleHealthTotal))
 
                                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                                             Text(Int(totalSteps.rounded()).formatted(.number))
@@ -108,7 +113,7 @@ struct StatsView: View {
                                                 .contentTransition(.numericText())
                                                 .foregroundStyle(AppTheme.ink)
                                                 .accessibilityIdentifier("stats.totalSteps")
-                                            Text("steps")
+                                            Text(lang.str(.stepsUnit))
                                                 .font(.system(size: 15, weight: .medium))
                                                 .foregroundStyle(AppTheme.mutedInk)
                                         }
@@ -117,8 +122,8 @@ struct StatsView: View {
                                             let remaining = max(0, dailyStepLimit - Int(totalSteps.rounded()))
                                             Text(
                                                 remaining > 0
-                                                    ? "\(remaining.formatted(.number)) remaining before limit"
-                                                    : "Daily ceiling reached"
+                                                    ? L10n.remainingBeforeLimit(remaining, language: lang)
+                                                    : lang.str(.dailyCeilingReached)
                                             )
                                             .font(.system(size: 12.5, weight: .medium, design: .rounded))
                                             .foregroundStyle(remaining > 0 ? AppTheme.mutedInk : AppTheme.warning)
@@ -173,17 +178,17 @@ struct StatsView: View {
                             .fancyCard(cornerRadius: 24, padding: 22)
 
                             VStack(alignment: .leading, spacing: 12) {
-                                SectionHeaderLabel(title: "Data Sources")
+                                SectionHeaderLabel(title: lang.str(.dataSources))
 
                                 VStack(alignment: .leading, spacing: 18) {
                                     if sources.isEmpty {
                                         VStack(spacing: 10) {
                                             IconBadge(systemName: "figure.walk", tint: AppTheme.mutedInk, size: 46)
-                                            Text("No step data recorded today")
+                                            Text(lang.str(.noStepDataToday))
                                                 .font(.system(size: 15, weight: .semibold))
                                                 .foregroundStyle(AppTheme.ink)
                                                 .accessibilityIdentifier("stats.emptyState")
-                                            Text("Add steps from Quick or start an Auto Walk.")
+                                            Text(lang.str(.emptyStatsHint))
                                                 .font(.system(size: 13))
                                                 .foregroundStyle(AppTheme.mutedInk)
                                         }
@@ -210,7 +215,7 @@ struct StatsView: View {
                                                                 .foregroundStyle(AppTheme.ink)
 
                                                             if isCurrent {
-                                                                Text("App")
+                                                                Text(lang.str(.appBadge))
                                                                     .font(.system(size: 10, weight: .bold))
                                                                     .foregroundStyle(AppTheme.accent)
                                                                     .padding(.horizontal, 7)
@@ -219,7 +224,7 @@ struct StatsView: View {
                                                                         Capsule().fill(AppTheme.accent.opacity(0.14)))
                                                             }
                                                         }
-                                                        Text("\(sharePct)% of logged sources")
+                                                        Text(L10n.shareOfLoggedSources(sharePct, language: lang))
                                                             .font(.system(size: 11.5, weight: .medium))
                                                             .foregroundStyle(AppTheme.mutedInk)
                                                     }

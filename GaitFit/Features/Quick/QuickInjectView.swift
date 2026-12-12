@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct QuickInjectView: View {
+    @Environment(\.appLanguage) private var lang
     private var stepManager = StepManager.shared
     @Bindable private var presetStore = QuickPresetStore.shared
 
@@ -61,7 +62,7 @@ struct QuickInjectView: View {
                                 .font(.system(size: 30, weight: .bold, design: .rounded))
                                 .foregroundStyle(AppTheme.ink)
                                 .accessibilityIdentifier("quick.title")
-                            Text(isAdding ? "Instant Apple Health step control" : "Safely remove app-logged steps")
+                            Text(isAdding ? lang.str(.quickSubtitleAdd) : lang.str(.quickSubtitleDeduct))
                                 .font(.system(size: 13))
                                 .foregroundStyle(AppTheme.mutedInk)
                         }
@@ -80,7 +81,7 @@ struct QuickInjectView: View {
                                     Circle()
                                         .fill(AppTheme.accent)
                                         .frame(width: 7, height: 7)
-                                    Text("TODAY")
+                                    Text(lang.str(.todayBadge))
                                         .font(.system(size: 10, weight: .bold))
                                         .tracking(1.1)
                                         .foregroundStyle(AppTheme.mutedInk)
@@ -101,7 +102,7 @@ struct QuickInjectView: View {
                                             .monospacedDigit()
                                             .foregroundStyle(AppTheme.mutedInk)
                                     } else {
-                                        Text("steps")
+                                        Text(lang.str(.stepsUnit))
                                             .font(.system(size: 12, weight: .medium))
                                             .foregroundStyle(AppTheme.mutedInk)
                                     }
@@ -125,7 +126,7 @@ struct QuickInjectView: View {
                     // Matched-Geometry Sliding Mode Toggle
                     HStack(spacing: 4) {
                         modeButton(
-                            title: "Add Steps",
+                            title: lang.str(.addSteps),
                             symbol: "plus",
                             selected: isAdding,
                             tint: AppTheme.accent,
@@ -136,7 +137,7 @@ struct QuickInjectView: View {
                             }
                         }
                         modeButton(
-                            title: "Deduct",
+                            title: lang.str(.deduct),
                             symbol: "minus",
                             selected: !isAdding,
                             tint: AppTheme.destructive,
@@ -187,7 +188,7 @@ struct QuickInjectView: View {
             QuickPresetEditorSheet(maxAmount: maxSingleInjection) { text in
                 let result = presetStore.addPreset(text: text)
                 if case .success(let added) = result {
-                    presentToast("Saved \(added.formatted(.number)) preset")
+                    presentToast(L10n.savedQuickPreset(added, language: lang))
                 }
                 return result
             }
@@ -198,7 +199,7 @@ struct QuickInjectView: View {
             QuickPresetEditorSheet(editingAmount: editable.amount, maxAmount: maxSingleInjection) { text in
                 let result = presetStore.updatePreset(oldAmount: editable.amount, newText: text)
                 if case .success(let updated) = result {
-                    presentToast("Updated to \(updated.formatted(.number))")
+                    presentToast(L10n.updatedQuickPreset(updated, language: lang))
                 }
                 return result
             }
@@ -207,15 +208,15 @@ struct QuickInjectView: View {
         }
         .sheet(isPresented: $showSingleCapSheet) {
             CustomStepCapSheet(
-                navigationTitle: "Single Injection Limit",
-                headerLabel: "Custom Amount Maximum",
+                navigationTitle: lang.str(.singleInjectionLimit),
+                headerLabel: lang.str(.customAmountMaxHeader),
                 currentLimit: maxSingleInjection,
                 allowedRange: AppSettingsBounds.maxSingleInjectionRange,
-                saveButtonTitle: "Save Limit",
+                saveButtonTitle: lang.str(.saveLimit),
                 identifierPrefix: "quick.customCap"
             ) { updatedLimit in
                 maxSingleInjection = updatedLimit
-                presentToast("Max set to \(updatedLimit.formatted(.number))")
+                presentToast(L10n.maxSetToast(updatedLimit, language: lang))
             }
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
@@ -223,22 +224,23 @@ struct QuickInjectView: View {
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") { isCustomFieldFocused = false }
+                Button(lang.str(.done)) { isCustomFieldFocused = false }
                     .fontWeight(.semibold)
             }
         }
-        .alert("Confirm Action", isPresented: $showConfirmation) {
-            Button("Cancel", role: .cancel) {}
-            Button(isAdding ? "Add" : "Deduct", role: isAdding ? .none : .destructive) {
+        .alert(lang.str(.confirmAction), isPresented: $showConfirmation) {
+            Button(lang.str(.cancel), role: .cancel) {}
+            Button(
+                isAdding ? lang.str(.add) : lang.str(.deduct),
+                role: isAdding ? .none : .destructive
+            ) {
                 executeAction()
             }
         } message: {
-            Text(
-                "Are you sure you want to \(isAdding ? "add" : "deduct") \(Int(pendingSteps).formatted(.number)) steps?"
-            )
+            Text(L10n.confirmActionMessage(isAdding: isAdding, steps: Int(pendingSteps), language: lang))
         }
-        .alert("Notice", isPresented: $showResultAlert) {
-            Button("OK", role: .cancel) {}
+        .alert(lang.str(.notice), isPresented: $showResultAlert) {
+            Button(lang.str(.ok), role: .cancel) {}
         } message: {
             Text(alertMessage)
         }
@@ -247,7 +249,8 @@ struct QuickInjectView: View {
     private var quickPresetsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                SectionHeaderLabel(title: "Quick Presets")
+                SectionHeaderLabel(title: lang.str(.quickPresets))
+                    .accessibilityIdentifier("quick.presets.header")
                 Spacer()
 
                 if !isProcessing {
@@ -257,9 +260,9 @@ struct QuickInjectView: View {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                                 presetStore.restoreDefaults()
                             }
-                            presentToast("Default presets restored")
+                            presentToast(lang.str(.defaultsRestored))
                         } label: {
-                            Text("Reset")
+                            Text(lang.str(.reset))
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(AppTheme.mutedInk)
                                 .padding(.horizontal, 10)
@@ -277,7 +280,7 @@ struct QuickInjectView: View {
                                 isEditingPresets.toggle()
                             }
                         } label: {
-                            Text(isEditingPresets ? "Done" : "Edit")
+                            Text(isEditingPresets ? lang.str(.done) : lang.str(.edit))
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(isEditingPresets ? AppTheme.accent : AppTheme.mutedInk)
                                 .padding(.horizontal, 10)
@@ -303,7 +306,7 @@ struct QuickInjectView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "plus")
                                 .font(.system(size: 11, weight: .bold))
-                            Text("Add")
+                            Text(lang.str(.add))
                                 .font(.system(size: 12, weight: .semibold))
                         }
                         .foregroundStyle(AppTheme.accent)
@@ -319,11 +322,11 @@ struct QuickInjectView: View {
 
             if presetStore.presets.isEmpty {
                 HStack(spacing: 12) {
-                    Text("No saved presets yet.")
+                    Text(lang.str(.noSavedPresets))
                         .font(.system(size: 13.5, weight: .medium))
                         .foregroundStyle(AppTheme.mutedInk)
                     Spacer()
-                    Button("Restore Defaults") {
+                    Button(lang.str(.restoreDefaults)) {
                         tapHapticCount += 1
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                             presetStore.restoreDefaults()
@@ -376,7 +379,7 @@ struct QuickInjectView: View {
                         .monospacedDigit()
                         .foregroundStyle(AppTheme.ink)
 
-                    Text("steps")
+                    Text(lang.str(.stepsUnit))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(AppTheme.mutedInk)
                 }
@@ -396,16 +399,16 @@ struct QuickInjectView: View {
                     Button {
                         presetBeingEdited = EditablePresetAmount(id: steps)
                     } label: {
-                        Label("Edit Preset", systemImage: "pencil")
+                        Label(lang.str(.editPreset), systemImage: "pencil")
                     }
 
                     Button(role: .destructive) {
                         withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
                             presetStore.removePreset(steps)
                         }
-                        presentToast("Removed \(steps.formatted(.number)) preset")
+                        presentToast(L10n.removedQuickPreset(steps, language: lang))
                     } label: {
-                        Label("Delete Preset", systemImage: "trash")
+                        Label(lang.str(.deletePreset), systemImage: "trash")
                     }
                 }
             }
@@ -419,7 +422,7 @@ struct QuickInjectView: View {
                             isEditingPresets = false
                         }
                     }
-                    presentToast("Removed \(steps.formatted(.number)) preset")
+                    presentToast(L10n.removedQuickPreset(steps, language: lang))
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 9, weight: .bold))
@@ -430,7 +433,7 @@ struct QuickInjectView: View {
                 }
                 .buttonStyle(ScalePressButtonStyle())
                 .offset(x: 6, y: -6)
-                .accessibilityLabel("Delete \(steps.formatted(.number)) preset")
+                .accessibilityLabel(L10n.deleteQuickPresetLabel(steps, language: lang))
                 .accessibilityIdentifier("quick.preset.delete.\(steps)")
             }
         }
@@ -439,7 +442,7 @@ struct QuickInjectView: View {
     private var customAmountSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                SectionHeaderLabel(title: "Custom Amount")
+                SectionHeaderLabel(title: lang.str(.customAmount))
                 Spacer()
                 Button {
                     tapHapticCount += 1
@@ -447,7 +450,7 @@ struct QuickInjectView: View {
                     showSingleCapSheet = true
                 } label: {
                     HStack(spacing: 4) {
-                        Text("Max \(maxSingleInjection.formatted(.number))")
+                        Text(L10n.maxCap(maxSingleInjection, language: lang))
                             .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                             .contentTransition(.numericText())
@@ -470,7 +473,7 @@ struct QuickInjectView: View {
                         .font(.system(size: 18, weight: .bold, design: .rounded))
                         .foregroundStyle(activeTint)
 
-                    TextField("Up to \(maxSingleInjection.formatted(.number))", text: $customStepsString)
+                    TextField(L10n.upTo(maxSingleInjection, language: lang), text: $customStepsString)
                         .keyboardType(.numberPad)
                         .focused($isCustomFieldFocused)
                         .font(.system(size: 18, weight: .semibold, design: .rounded))
@@ -479,7 +482,7 @@ struct QuickInjectView: View {
                         .accessibilityIdentifier("quick.customField")
 
                     if !customStepsString.isEmpty {
-                        Text("steps")
+                        Text(lang.str(.stepsUnit))
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(AppTheme.mutedInk)
                     }
@@ -621,11 +624,11 @@ struct QuickInjectView: View {
                     alertMessage = warningText
                     showResultAlert = true
                 } else {
-                    presentToast(result.message ?? "Success!")
+                    presentToast(result.message ?? lang.str(.successFallback))
                     successHapticCount += 1
                 }
             } else {
-                alertMessage = result.message ?? "An unknown error occurred."
+                alertMessage = result.message ?? lang.str(.unknownError)
                 showResultAlert = true
             }
         }

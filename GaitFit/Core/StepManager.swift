@@ -187,8 +187,7 @@ final class StepManager {
                 completion(
                     StepInjectionResult(
                         success: false,
-                        message:
-                            "Daily Limit Reached!\nThis injection exceeds your maximum by \(overage.formatted(.number)) steps.",
+                        message: L10n.dailyLimitExceeded(overage: overage, language: settings.appLanguage),
                         warning: nil
                     )
                 )
@@ -201,8 +200,12 @@ final class StepManager {
                     Double(settings.dailyStepLimit)
                     * (Double(settings.thresholdPercentage) / 100.0)
                 if newTotal >= thresholdSteps && currentTotal < thresholdSteps {
-                    warning =
-                        "You have reached \(settings.thresholdPercentage)% of your daily limit (\(Int(newTotal.rounded()).formatted(.number)) / \(settings.dailyStepLimit.formatted(.number)) steps)."
+                    warning = L10n.thresholdWarning(
+                        percent: settings.thresholdPercentage,
+                        current: Int(newTotal.rounded()),
+                        limit: settings.dailyStepLimit,
+                        language: settings.appLanguage
+                    )
                 }
             }
 
