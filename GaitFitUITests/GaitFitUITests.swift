@@ -507,4 +507,58 @@ final class GaitFitUITests: XCTestCase {
         // Today's live counter must stay at 1,500 (backdated steps went to 3 days ago, not Today)
         XCTAssertEqual(todaySteps.label, "1,500")
     }
+
+    @MainActor
+    func testManuallyPickingYesterdayFromCalendarUpdatesWhenPill() {
+        let app = launchApp()
+
+        let whenPill = app.buttons["quick.whenPill"]
+        XCTAssertTrue(whenPill.waitForExistence(timeout: uiTimeout))
+        XCTAssertTrue(whenPill.label.contains("When: Now"))
+
+        whenPill.tap()
+
+        let datePicker = app.datePickers["quick.whenDatePicker"]
+        XCTAssertTrue(datePicker.waitForExistence(timeout: uiTimeout))
+        // Tap the date button inside the compact DatePicker to open the calendar popover
+        let dateButton = datePicker.buttons.element(boundBy: 0)
+        XCTAssertTrue(dateButton.waitForExistence(timeout: uiTimeout))
+        dateButton.tap()
+
+        let calendar = Calendar.current
+        let today = Date()
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today) ?? today.addingTimeInterval(-86_400)
+        if calendar.component(.day, from: today) == 1 {
+            let prevMonth = app.buttons["Previous Month"]
+            if prevMonth.waitForExistence(timeout: 5) {
+                prevMonth.tap()
+            }
+        }
+
+        let usLocale = Locale(identifier: "en_US")
+        let yesterdayMonthDay = yesterday.formatted(.dateTime.month(.wide).day().locale(usLocale))
+        let dayPredicate = NSPredicate(format: "label CONTAINS %@", yesterdayMonthDay)
+        let yesterdayCell = app.buttons.matching(dayPredicate).firstMatch
+        XCTAssertTrue(yesterdayCell.waitForExistence(timeout: uiTimeout))
+        yesterdayCell.tap()
+
+        // Dismiss the calendar popover by tapping outside the modal popover
+        let dismissRegion = app.otherElements["PopoverDismissRegion"]
+        if dismissRegion.exists {
+            dismissRegion.tap()
+        } else {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        }
+
+        let expectedShortDate = yesterday.formatted(.dateTime.month(.abbreviated).day().locale(usLocale))
+        expectation(for: NSPredicate(format: "label CONTAINS %@", expectedShortDate), evaluatedWith: whenPill)
+        waitForExpectations(timeout: uiTimeout)
+
+        // Reset button should appear and restore "When: Now"
+        let resetButton = app.buttons["quick.whenReset"]
+        XCTAssertTrue(resetButton.waitForExistence(timeout: uiTimeout))
+        resetButton.tap()
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "When: Now"), evaluatedWith: whenPill)
+        waitForExpectations(timeout: uiTimeout)
+    }
 }

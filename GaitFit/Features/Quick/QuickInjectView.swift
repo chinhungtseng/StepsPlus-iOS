@@ -16,7 +16,6 @@ struct QuickInjectView: View {
     @State private var useCustomDateTime: Bool
     @State private var selectedDateTime: Date
     @State private var isDatePickerExpanded = false
-    @State private var ignoreNextDateSync = false
     @State private var spreadMode: StepSpreadMode = .instant
     @State private var autoResetDateToNow = true
     @State private var showAddPresetSheet = false
@@ -301,7 +300,6 @@ struct QuickInjectView: View {
                     isCustomFieldFocused = false
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
                         if !isDatePickerExpanded && !useCustomDateTime {
-                            ignoreNextDateSync = true
                             selectedDateTime = Date()
                         }
                         isDatePickerExpanded.toggle()
@@ -368,7 +366,7 @@ struct QuickInjectView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     DatePicker(
                         lang.str(.quickTargetDateTime),
-                        selection: $selectedDateTime,
+                        selection: customDateTimeBinding,
                         in: ...Date(),
                         displayedComponents: [.date, .hourAndMinute]
                     )
@@ -376,17 +374,6 @@ struct QuickInjectView: View {
                     .tint(AppTheme.accent)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(AppTheme.ink)
-                    .onChange(of: selectedDateTime) { _, _ in
-                        if ignoreNextDateSync {
-                            ignoreNextDateSync = false
-                            return
-                        }
-                        if !useCustomDateTime {
-                            withAnimation(.easeInOut(duration: 0.2)) {
-                                useCustomDateTime = true
-                            }
-                        }
-                    }
                     .accessibilityIdentifier("quick.whenDatePicker")
 
                     Divider().overlay(AppTheme.hairline)
@@ -445,6 +432,20 @@ struct QuickInjectView: View {
         }
     }
 
+    private var customDateTimeBinding: Binding<Date> {
+        Binding(
+            get: { selectedDateTime },
+            set: { newDate in
+                selectedDateTime = min(newDate, Date())
+                if !useCustomDateTime {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        useCustomDateTime = true
+                    }
+                }
+            }
+        )
+    }
+
     private var whenPillTitle: String {
         guard useCustomDateTime else {
             return lang.str(.quickWhenNow)
@@ -482,7 +483,6 @@ struct QuickInjectView: View {
 
     private func resetDateTimeToNow() {
         withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-            ignoreNextDateSync = true
             useCustomDateTime = false
             isDatePickerExpanded = false
             spreadMode = .instant
