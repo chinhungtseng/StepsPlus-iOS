@@ -25,7 +25,7 @@ final class QuickPresetStore {
     static let shared = QuickPresetStore()
 
     nonisolated static let defaultPresets: [Int] = [100, 1_000, 2_000, 3_000, 5_000, 10_000]
-    nonisolated static let allowedRange = 1...Int(StepInputValidator.maxSingleInjection)
+    nonisolated static let absoluteStorageRange = 1...AppSettingsBounds.maxSingleInjectionRange.upperBound
     nonisolated static let maxPresetCount = 12
 
     private(set) var presets: [Int]
@@ -37,6 +37,11 @@ final class QuickPresetStore {
     }
 
     nonisolated deinit {}
+
+    var currentAllowedRange: ClosedRange<Int> {
+        let cap = AppSettingsReader.load(from: defaults).maxSingleInjection
+        return 1...max(1, cap)
+    }
 
     #if DEBUG
         func resetForTesting() {
@@ -51,7 +56,7 @@ final class QuickPresetStore {
             return .failure(.presetLimitReached(max: Self.maxPresetCount))
         }
 
-        switch Self.parseAmount(text) {
+        switch Self.parseAmount(text, allowedRange: currentAllowedRange) {
         case .failure(let error):
             return .failure(error)
         case .success(let amount):
@@ -67,7 +72,7 @@ final class QuickPresetStore {
 
     @discardableResult
     func updatePreset(oldAmount: Int, newText: String) -> Result<Int, QuickPresetValidationError> {
-        switch Self.parseAmount(newText) {
+        switch Self.parseAmount(newText, allowedRange: currentAllowedRange) {
         case .failure(let error):
             return .failure(error)
         case .success(let newAmount):
@@ -101,7 +106,10 @@ final class QuickPresetStore {
         persist()
     }
 
-    nonisolated static func parseAmount(_ rawText: String) -> Result<Int, QuickPresetValidationError> {
+    nonisolated static func parseAmount(
+        _ rawText: String,
+        allowedRange: ClosedRange<Int> = 1...AppSettingsBounds.defaultMaxSingleInjection
+    ) -> Result<Int, QuickPresetValidationError> {
         let cleaned =
             rawText
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -134,7 +142,7 @@ final class QuickPresetStore {
         var seen = Set<Int>()
         let sanitized =
             decoded
-            .filter { allowedRange.contains($0) && seen.insert($0).inserted }
+            .filter { absoluteStorageRange.contains($0) && seen.insert($0).inserted }
             .prefix(maxPresetCount)
             .sorted()
         return Array(sanitized)

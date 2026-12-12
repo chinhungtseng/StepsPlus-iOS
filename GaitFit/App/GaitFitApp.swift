@@ -29,6 +29,7 @@ struct GaitFitApp: App {
             defaults.removeObject(forKey: AppSettingsKey.isDarkMode)
             defaults.removeObject(forKey: AppSettingsKey.enableDailyLimit)
             defaults.removeObject(forKey: AppSettingsKey.dailyStepLimit)
+            defaults.removeObject(forKey: AppSettingsKey.maxSingleInjection)
             defaults.removeObject(forKey: AppSettingsKey.enableThresholdAlert)
             defaults.removeObject(forKey: AppSettingsKey.thresholdPercentage)
             defaults.removeObject(forKey: AppSettingsKey.humanizeData)

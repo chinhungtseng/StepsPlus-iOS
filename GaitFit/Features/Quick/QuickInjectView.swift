@@ -3,15 +3,17 @@ import SwiftUI
 struct QuickInjectView: View {
     private var stepManager = StepManager.shared
     @Bindable private var presetStore = QuickPresetStore.shared
-    private let maxSteps: Double = StepManager.maxSingleInjection
 
     @AppStorage(AppSettingsKey.enableDailyLimit) private var enableDailyLimit = true
     @AppStorage(AppSettingsKey.dailyStepLimit) private var dailyStepLimit = AppSettingsBounds.defaultDailyStepLimit
+    @AppStorage(AppSettingsKey.maxSingleInjection)
+    private var maxSingleInjection = AppSettingsBounds.defaultMaxSingleInjection
 
     @State private var isAdding = true
     @State private var isProcessing = false
     @State private var isEditingPresets = false
     @State private var showAddPresetSheet = false
+    @State private var showSingleCapSheet = false
     @State private var presetBeingEdited: EditablePresetAmount?
     @State private var customStepsString = ""
     @State private var showConfirmation = false
@@ -182,7 +184,7 @@ struct QuickInjectView: View {
             }
         }
         .sheet(isPresented: $showAddPresetSheet) {
-            QuickPresetEditorSheet { text in
+            QuickPresetEditorSheet(maxAmount: maxSingleInjection) { text in
                 let result = presetStore.addPreset(text: text)
                 if case .success(let added) = result {
                     presentToast("Saved \(added.formatted(.number)) preset")
@@ -193,12 +195,27 @@ struct QuickInjectView: View {
             .presentationDragIndicator(.visible)
         }
         .sheet(item: $presetBeingEdited) { editable in
-            QuickPresetEditorSheet(editingAmount: editable.amount) { text in
+            QuickPresetEditorSheet(editingAmount: editable.amount, maxAmount: maxSingleInjection) { text in
                 let result = presetStore.updatePreset(oldAmount: editable.amount, newText: text)
                 if case .success(let updated) = result {
                     presentToast("Updated to \(updated.formatted(.number))")
                 }
                 return result
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showSingleCapSheet) {
+            CustomStepCapSheet(
+                navigationTitle: "Single Injection Limit",
+                headerLabel: "Custom Amount Maximum",
+                currentLimit: maxSingleInjection,
+                allowedRange: AppSettingsBounds.maxSingleInjectionRange,
+                saveButtonTitle: "Save Limit",
+                identifierPrefix: "quick.customCap"
+            ) { updatedLimit in
+                maxSingleInjection = updatedLimit
+                presentToast("Max set to \(updatedLimit.formatted(.number))")
             }
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
@@ -421,7 +438,31 @@ struct QuickInjectView: View {
 
     private var customAmountSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeaderLabel(title: "Custom Amount")
+            HStack(spacing: 8) {
+                SectionHeaderLabel(title: "Custom Amount")
+                Spacer()
+                Button {
+                    tapHapticCount += 1
+                    isCustomFieldFocused = false
+                    showSingleCapSheet = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("Max \(maxSingleInjection.formatted(.number))")
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                        Image(systemName: "pencil")
+                            .font(.system(size: 9.5, weight: .bold))
+                    }
+                    .foregroundStyle(AppTheme.accent)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4.5)
+                    .background(Capsule().fill(AppTheme.accent.opacity(0.11)))
+                }
+                .buttonStyle(ScalePressButtonStyle())
+                .disabled(isProcessing)
+                .accessibilityIdentifier("quick.customCap.editButton")
+            }
 
             HStack(spacing: 12) {
                 HStack(spacing: 8) {
@@ -429,7 +470,7 @@ struct QuickInjectView: View {
                         .font(.system(size: 18, weight: .bold, design: .rounded))
                         .foregroundStyle(activeTint)
 
-                    TextField("Up to \(Int(maxSteps).formatted(.number))", text: $customStepsString)
+                    TextField("Up to \(maxSingleInjection.formatted(.number))", text: $customStepsString)
                         .keyboardType(.numberPad)
                         .focused($isCustomFieldFocused)
                         .font(.system(size: 18, weight: .semibold, design: .rounded))
@@ -453,7 +494,11 @@ struct QuickInjectView: View {
                 Button {
                     tapHapticCount += 1
                     isCustomFieldFocused = false
-                    switch StepInputValidator.parseStepCount(customStepsString, clampToCap: true) {
+                    switch StepInputValidator.parseStepCount(
+                        customStepsString,
+                        maxCap: Double(maxSingleInjection),
+                        clampToCap: false
+                    ) {
                     case .success(let steps):
                         prepareForAction(steps: steps)
                         customStepsString = ""
@@ -548,13 +593,19 @@ struct QuickInjectView: View {
     }
 
     private func prepareForAction(steps: Double) {
-        var finalSteps = steps.rounded()
+        let finalSteps = steps.rounded()
         if !finalSteps.isFinite || finalSteps <= 0 {
             alertMessage = StepValidationError.nonPositive.localizedDescription
             showResultAlert = true
             return
         }
-        if finalSteps > maxSteps { finalSteps = maxSteps }
+        if isAdding && finalSteps > Double(maxSingleInjection) {
+            alertMessage =
+                StepValidationError.exceedsSingleInjectionCap(max: maxSingleInjection)
+                .localizedDescription
+            showResultAlert = true
+            return
+        }
         pendingSteps = finalSteps
         showConfirmation = true
     }

@@ -13,8 +13,9 @@ struct QuickInjectIntent: AppIntent {
     var stepCount: Int
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        let maxCap = AppSettingsReader.load().maxSingleInjection
         let validatedSteps: Double
-        switch StepInputValidator.validateStepCount(stepCount) {
+        switch StepInputValidator.validateStepCount(stepCount, maxCap: maxCap) {
         case .success(let steps):
             validatedSteps = steps
         case .failure(let error):
