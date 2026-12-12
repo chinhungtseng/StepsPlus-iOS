@@ -148,6 +148,18 @@ nonisolated enum L10nKey: CaseIterable, Sendable {
     case quickActionAutoWalkTitle
     case quickActionAutoWalkSubtitle
 
+    // Custom Date & Time Step Injection
+    case quickWhenNow
+    case quickResetToNow
+    case quickTargetDateTime
+    case quickSpreadLabel
+    case quickSpreadInstant
+    case quickSpreadNaturalWalk
+    case quickSpreadInstantCaption
+    case quickSpreadNaturalWalkCaption
+    case quickAutoResetToNow
+    case errorFutureDate
+
     // Data Management / Erase GaitFit Steps
     case dataManagement
     case eraseAppStepsTitle
@@ -371,6 +383,38 @@ nonisolated enum L10n {
         case .traditionalChinese: return "確定要扣除 \(n) 步嗎？"
         case .japanese: return "\(n) 歩を差し引いてもよろしいですか？"
         case .korean: return "\(n) 걸음을 차감하시겠습니까?"
+        }
+    }
+
+    static func confirmAddAtDateMessage(steps: Int, date: Date, language: AppLanguage) -> String {
+        let n = steps.formatted(.number)
+        let formattedDate = date.formatted(
+            Date.FormatStyle(date: .abbreviated, time: .shortened).locale(language.locale)
+        )
+        switch language {
+        case .english: return "Add \(n) steps to Apple Health on \(formattedDate)?"
+        case .traditionalChinese: return "確定要在 \(formattedDate) 新增 \(n) 步至 Apple 健康嗎？"
+        case .japanese: return "\(formattedDate) に \(n) 歩を Apple ヘルスケアへ追加しますか？"
+        case .korean: return "\(formattedDate)에 \(n) 걸음을 Apple 건강에 추가하시겠습니까?"
+        }
+    }
+
+    static func stepsAddedAtDate(
+        _ steps: Int,
+        date: Date,
+        language: AppLanguage? = nil,
+        defaults: UserDefaults = .standard
+    ) -> String {
+        let lang = language ?? AppLanguage.current(from: defaults)
+        let n = steps.formatted(.number)
+        let formattedDate = date.formatted(
+            Date.FormatStyle(date: .abbreviated, time: .shortened).locale(lang.locale)
+        )
+        switch lang {
+        case .english: return "\(n) steps added (\(formattedDate))"
+        case .traditionalChinese: return "已於 \(formattedDate) 新增 \(n) 步"
+        case .japanese: return "\(formattedDate) に \(n) 歩を追加しました"
+        case .korean: return "\(formattedDate)에 \(n) 걸음 추가됨"
         }
     }
 
@@ -1212,6 +1256,76 @@ nonisolated enum L10n {
                 zhHant: "開始背景平滑步數模擬",
                 ja: "バックグラウンド歩行シミュレーション",
                 ko: "백그라운드 자동 걷기 시작"
+            )
+        case .quickWhenNow:
+            return Entry(
+                en: "When: Now",
+                zhHant: "時間：現在",
+                ja: "日時：現在",
+                ko: "시간: 지금"
+            )
+        case .quickResetToNow:
+            return Entry(
+                en: "Now",
+                zhHant: "重設為現在",
+                ja: "現在に戻す",
+                ko: "지금으로"
+            )
+        case .quickTargetDateTime:
+            return Entry(
+                en: "Date & Time",
+                zhHant: "日期與時間",
+                ja: "日付と時刻",
+                ko: "날짜 및 시간"
+            )
+        case .quickSpreadLabel:
+            return Entry(
+                en: "Distribution",
+                zhHant: "寫入方式",
+                ja: "記録方式",
+                ko: "기록 방식"
+            )
+        case .quickSpreadInstant:
+            return Entry(
+                en: "Instant",
+                zhHant: "單筆即時",
+                ja: "一括記録",
+                ko: "즉시 기록"
+            )
+        case .quickSpreadNaturalWalk:
+            return Entry(
+                en: "Natural Walk",
+                zhHant: "自然步行分布",
+                ja: "自然な歩行分散",
+                ko: "자연스러운 걷기 분산"
+            )
+        case .quickSpreadInstantCaption:
+            return Entry(
+                en: "Saves one sample at the exact selected time.",
+                zhHant: "在選定的時間點寫入單筆步數紀錄。",
+                ja: "指定した時刻に 1 件の記録として保存します。",
+                ko: "선택한 정확한 시간에 단일 기록으로 저장합니다."
+            )
+        case .quickSpreadNaturalWalkCaption:
+            return Entry(
+                en: "Spreads steps across realistic ~5-min chunks ending at the selected time.",
+                zhHant: "將步數以約 5 分鐘為單位自然分散，結束於所選時間。",
+                ja: "指定した時刻に終わるよう約5分間隔の自然な歩行として分散記録します。",
+                ko: "선택한 시간에 끝나도록 약 5분 단위의 자연스러운 걷기 구간으로 분산 저장합니다."
+            )
+        case .quickAutoResetToNow:
+            return Entry(
+                en: "Auto-reset to Now",
+                zhHant: "新增後自動切回現在",
+                ja: "追加後に現在へ戻す",
+                ko: "추가 후 자동으로 지금으로 재설정"
+            )
+        case .errorFutureDate:
+            return Entry(
+                en: "Future dates and times are not allowed.",
+                zhHant: "無法寫入未來的日期或時間。",
+                ja: "未来の日時は指定できません。",
+                ko: "미래 날짜와 시간은 선택할 수 없습니다."
             )
         case .dataManagement:
             return Entry(

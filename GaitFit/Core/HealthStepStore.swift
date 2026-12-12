@@ -45,12 +45,25 @@ protocol HealthStepStore: AnyObject {
         completion: @escaping @MainActor (Bool, String) -> Void
     )
 
+    func saveSteps(
+        _ steps: Double,
+        at date: Date,
+        spreadMode: StepSpreadMode,
+        completion: @escaping @MainActor (Bool, String) -> Void
+    )
+
     func deductAppSteps(
         _ stepsToRemove: Double,
         completion: @escaping @MainActor (DeductOutcome) -> Void
     )
 
     func fetchTodayTotalSteps(
+        requestWritePermission: Bool,
+        completion: @escaping @MainActor (_ total: Double, _ succeeded: Bool) -> Void
+    )
+
+    func fetchTotalSteps(
+        forDay day: Date,
         requestWritePermission: Bool,
         completion: @escaping @MainActor (_ total: Double, _ succeeded: Bool) -> Void
     )
@@ -129,6 +142,15 @@ final class LiveHealthStepStore: HealthStepStore {
         _ steps: Double,
         completion: @escaping @MainActor (Bool, String) -> Void
     ) {
+        saveSteps(steps, at: Date(), spreadMode: .instant, completion: completion)
+    }
+
+    func saveSteps(
+        _ steps: Double,
+        at date: Date,
+        spreadMode: StepSpreadMode,
+        completion: @escaping @MainActor (Bool, String) -> Void
+    ) {
         guard isAvailable,
             let stepType = HKQuantityType.quantityType(forIdentifier: .stepCount)
         else {
@@ -142,11 +164,17 @@ final class LiveHealthStepStore: HealthStepStore {
                 return
             }
 
-            let quantity = HKQuantity(unit: HKUnit.count(), doubleValue: steps)
-            let now = Date()
-            let sample = HKQuantitySample(type: stepType, quantity: quantity, start: now, end: now)
+            let chunks = StepBackdateSpread.makeChunks(steps: steps, endingAt: date, mode: spreadMode)
+            let samples = chunks.map { chunk in
+                let quantity = HKQuantity(unit: HKUnit.count(), doubleValue: chunk.steps)
+                return HKQuantitySample(type: stepType, quantity: quantity, start: chunk.start, end: chunk.end)
+            }
+            guard !samples.isEmpty else {
+                completion(false, StepValidationError.nonPositive.localizedDescription)
+                return
+            }
 
-            self.healthStore.save(sample) { success, error in
+            self.healthStore.save(samples) { success, error in
                 let errorDesc = error?.localizedDescription
                 Task { @MainActor in
                     if success {
@@ -326,6 +354,14 @@ final class LiveHealthStepStore: HealthStepStore {
         requestWritePermission: Bool,
         completion: @escaping @MainActor (_ total: Double, _ succeeded: Bool) -> Void
     ) {
+        fetchTotalSteps(forDay: Date(), requestWritePermission: requestWritePermission, completion: completion)
+    }
+
+    func fetchTotalSteps(
+        forDay day: Date,
+        requestWritePermission: Bool,
+        completion: @escaping @MainActor (_ total: Double, _ succeeded: Bool) -> Void
+    ) {
         guard isAvailable,
             let stepType = HKQuantityType.quantityType(forIdentifier: .stepCount)
         else {
@@ -334,7 +370,7 @@ final class LiveHealthStepStore: HealthStepStore {
         }
 
         let calendar = Calendar.current
-        let startOfDay = calendar.startOfDay(for: Date())
+        let startOfDay = calendar.startOfDay(for: day)
         guard let endOfDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) else {
             completion(0, false)
             return
@@ -770,7 +806,19 @@ final class LiveHealthStepStore: HealthStepStore {
             _ steps: Double,
             completion: @escaping @MainActor (Bool, String) -> Void
         ) {
-            entries.append(TimestampedStepEntry(date: Date(), steps: steps, sourceName: appSourceName))
+            saveSteps(steps, at: Date(), spreadMode: .instant, completion: completion)
+        }
+
+        func saveSteps(
+            _ steps: Double,
+            at date: Date,
+            spreadMode: StepSpreadMode,
+            completion: @escaping @MainActor (Bool, String) -> Void
+        ) {
+            let chunks = StepBackdateSpread.makeChunks(steps: steps, endingAt: date, mode: spreadMode)
+            for chunk in chunks {
+                entries.append(TimestampedStepEntry(date: chunk.end, steps: chunk.steps, sourceName: appSourceName))
+            }
             completion(true, L10n.stepsAdded(Int(steps.rounded())))
         }
 
@@ -827,8 +875,18 @@ final class LiveHealthStepStore: HealthStepStore {
             requestWritePermission: Bool,
             completion: @escaping @MainActor (_ total: Double, _ succeeded: Bool) -> Void
         ) {
-            let todayStart = Calendar.current.startOfDay(for: Date())
-            let total = entries.filter { $0.date >= todayStart }.reduce(0) { $0 + $1.steps }
+            fetchTotalSteps(forDay: Date(), requestWritePermission: requestWritePermission, completion: completion)
+        }
+
+        func fetchTotalSteps(
+            forDay day: Date,
+            requestWritePermission: Bool,
+            completion: @escaping @MainActor (_ total: Double, _ succeeded: Bool) -> Void
+        ) {
+            let calendar = Calendar.current
+            let dayStart = calendar.startOfDay(for: day)
+            let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(86_400)
+            let total = entries.filter { $0.date >= dayStart && $0.date < dayEnd }.reduce(0) { $0 + $1.steps }
             completion(total, true)
         }
 

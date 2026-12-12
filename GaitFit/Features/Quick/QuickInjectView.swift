@@ -13,6 +13,11 @@ struct QuickInjectView: View {
     @State private var isAdding = true
     @State private var isProcessing = false
     @State private var isEditingPresets = false
+    @State private var useCustomDateTime: Bool
+    @State private var selectedDateTime: Date
+    @State private var isDatePickerExpanded = false
+    @State private var spreadMode: StepSpreadMode = .instant
+    @State private var autoResetDateToNow = true
     @State private var showAddPresetSheet = false
     @State private var showSingleCapSheet = false
     @State private var presetBeingEdited: EditablePresetAmount?
@@ -28,6 +33,25 @@ struct QuickInjectView: View {
     @State private var successHapticCount = 0
     @FocusState private var isCustomFieldFocused: Bool
     @Namespace private var modeNamespace
+
+    init() {
+        #if DEBUG
+            let prefix = "--uitesting-backdate-days="
+            if let arg = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix(prefix) }),
+                let days = Int(arg.dropFirst(prefix.count)),
+                days > 0
+            {
+                let target =
+                    Calendar.current.date(byAdding: .day, value: -days, to: Date())
+                    ?? Date().addingTimeInterval(TimeInterval(-days * 86_400))
+                _useCustomDateTime = State(initialValue: true)
+                _selectedDateTime = State(initialValue: target)
+                return
+            }
+        #endif
+        _useCustomDateTime = State(initialValue: false)
+        _selectedDateTime = State(initialValue: Date())
+    }
 
     private struct EditablePresetAmount: Identifiable {
         let id: Int
@@ -158,6 +182,11 @@ struct QuickInjectView: View {
                             .strokeBorder(AppTheme.border, lineWidth: 1)
                     )
 
+                    if isAdding {
+                        dateTimeSection
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+
                     quickPresetsSection
 
                     customAmountSection
@@ -182,6 +211,13 @@ struct QuickInjectView: View {
         .onChange(of: isProcessing) { _, processing in
             if processing {
                 isEditingPresets = false
+            }
+        }
+        .onChange(of: isAdding) { _, adding in
+            if !adding {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    isDatePickerExpanded = false
+                }
             }
         }
         .sheet(isPresented: $showAddPresetSheet) {
@@ -237,12 +273,220 @@ struct QuickInjectView: View {
                 executeAction()
             }
         } message: {
-            Text(L10n.confirmActionMessage(isAdding: isAdding, steps: Int(pendingSteps), language: lang))
+            if isAdding && useCustomDateTime {
+                Text(
+                    L10n.confirmAddAtDateMessage(
+                        steps: Int(pendingSteps),
+                        date: selectedDateTime,
+                        language: lang
+                    )
+                )
+            } else {
+                Text(L10n.confirmActionMessage(isAdding: isAdding, steps: Int(pendingSteps), language: lang))
+            }
         }
         .alert(lang.str(.notice), isPresented: $showResultAlert) {
             Button(lang.str(.ok), role: .cancel) {}
         } message: {
             Text(alertMessage)
+        }
+    }
+
+    private var dateTimeSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Button {
+                    tapHapticCount += 1
+                    isCustomFieldFocused = false
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
+                        if !isDatePickerExpanded && !useCustomDateTime {
+                            selectedDateTime = Date()
+                        }
+                        isDatePickerExpanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: useCustomDateTime ? "calendar.badge.clock" : "clock")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text(whenPillTitle)
+                            .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                            .lineLimit(1)
+                        Image(systemName: isDatePickerExpanded ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(useCustomDateTime ? AppTheme.accent : AppTheme.mutedInk)
+                    }
+                    .foregroundStyle(useCustomDateTime ? AppTheme.accent : AppTheme.ink)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(
+                        Capsule().fill(
+                            useCustomDateTime
+                                ? AppTheme.accent.opacity(0.12)
+                                : AppTheme.surface
+                        )
+                    )
+                    .overlay(
+                        Capsule().strokeBorder(
+                            useCustomDateTime
+                                ? AppTheme.accent.opacity(0.45)
+                                : AppTheme.border,
+                            lineWidth: 1
+                        )
+                    )
+                }
+                .buttonStyle(ScalePressButtonStyle())
+                .disabled(isProcessing)
+                .accessibilityIdentifier("quick.whenPill")
+
+                if useCustomDateTime {
+                    Button {
+                        tapHapticCount += 1
+                        resetDateTimeToNow()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.counterclockwise")
+                                .font(.system(size: 10, weight: .bold))
+                            Text(lang.str(.quickResetToNow))
+                                .font(.system(size: 12, weight: .semibold))
+                        }
+                        .foregroundStyle(AppTheme.mutedInk)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(AppTheme.subtleFill))
+                    }
+                    .buttonStyle(ScalePressButtonStyle())
+                    .disabled(isProcessing)
+                    .accessibilityIdentifier("quick.whenReset")
+                }
+
+                Spacer()
+            }
+
+            if isDatePickerExpanded {
+                VStack(alignment: .leading, spacing: 12) {
+                    DatePicker(
+                        lang.str(.quickTargetDateTime),
+                        selection: customDateTimeBinding,
+                        in: ...Date(),
+                        displayedComponents: [.date, .hourAndMinute]
+                    )
+                    .datePickerStyle(.compact)
+                    .tint(AppTheme.accent)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(AppTheme.ink)
+                    .accessibilityIdentifier("quick.whenDatePicker")
+
+                    Divider().overlay(AppTheme.hairline)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(lang.str(.quickSpreadLabel))
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(AppTheme.ink)
+                            Spacer()
+                            HStack(spacing: 4) {
+                                spreadOptionButton(
+                                    title: lang.str(.quickSpreadInstant),
+                                    mode: .instant,
+                                    identifier: "quick.when.spread.instant"
+                                )
+                                spreadOptionButton(
+                                    title: lang.str(.quickSpreadNaturalWalk),
+                                    mode: .naturalWalk,
+                                    identifier: "quick.when.spread.naturalWalk"
+                                )
+                            }
+                            .padding(3)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(AppTheme.subtleFill)
+                            )
+                        }
+
+                        Text(
+                            spreadMode == .instant
+                                ? lang.str(.quickSpreadInstantCaption)
+                                : lang.str(.quickSpreadNaturalWalkCaption)
+                        )
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(AppTheme.mutedInk)
+                    }
+
+                    Divider().overlay(AppTheme.hairline)
+
+                    Toggle(isOn: $autoResetDateToNow) {
+                        Text(lang.str(.quickAutoResetToNow))
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(AppTheme.ink)
+                    }
+                    .tint(AppTheme.accent)
+                    .accessibilityIdentifier("quick.when.autoResetToggle")
+                }
+                .fancyCard(
+                    cornerRadius: 18,
+                    padding: 14,
+                    highlightTint: useCustomDateTime ? AppTheme.accent : nil
+                )
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+    }
+
+    private var customDateTimeBinding: Binding<Date> {
+        Binding(
+            get: { selectedDateTime },
+            set: { newDate in
+                selectedDateTime = min(newDate, Date())
+                if !useCustomDateTime {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        useCustomDateTime = true
+                    }
+                }
+            }
+        )
+    }
+
+    private var whenPillTitle: String {
+        guard useCustomDateTime else {
+            return lang.str(.quickWhenNow)
+        }
+        return selectedDateTime.formatted(
+            Date.FormatStyle(date: .abbreviated, time: .shortened).locale(lang.locale)
+        )
+    }
+
+    private func spreadOptionButton(title: String, mode: StepSpreadMode, identifier: String) -> some View {
+        let selected = spreadMode == mode
+        return Button {
+            tapHapticCount += 1
+            withAnimation(.easeInOut(duration: 0.2)) {
+                spreadMode = mode
+                if mode == .naturalWalk {
+                    useCustomDateTime = true
+                }
+            }
+        } label: {
+            Text(title)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(selected ? Color.white : AppTheme.mutedInk)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: 7.5, style: .continuous)
+                        .fill(selected ? AnyShapeStyle(AppTheme.accentGradient) : AnyShapeStyle(Color.clear))
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func resetDateTimeToNow() {
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+            useCustomDateTime = false
+            isDatePickerExpanded = false
+            spreadMode = .instant
+            selectedDateTime = Date()
         }
     }
 
@@ -618,9 +862,16 @@ struct QuickInjectView: View {
         guard !isProcessing else { return }
         isProcessing = true
 
+        let wasCustomDate = isAdding && useCustomDateTime
+        let targetDate: Date? = wasCustomDate ? selectedDateTime : nil
+        let activeSpread: StepSpreadMode = wasCustomDate ? spreadMode : .instant
+
         let handleResult: @MainActor (StepInjectionResult) -> Void = { result in
             isProcessing = false
             if result.success {
+                if wasCustomDate && autoResetDateToNow {
+                    resetDateTimeToNow()
+                }
                 if let warningText = result.warning {
                     alertMessage = warningText
                     showResultAlert = true
@@ -635,7 +886,12 @@ struct QuickInjectView: View {
         }
 
         if isAdding {
-            stepManager.injectSafely(steps: pendingSteps, completion: handleResult)
+            stepManager.injectSafely(
+                steps: pendingSteps,
+                at: targetDate,
+                spreadMode: activeSpread,
+                completion: handleResult
+            )
         } else {
             stepManager.deduct(stepsToRemove: pendingSteps) { success, message in
                 handleResult(StepInjectionResult(success: success, message: message, warning: nil))
