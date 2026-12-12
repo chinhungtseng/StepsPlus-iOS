@@ -3,14 +3,29 @@ import Observation
 import UIKit
 
 nonisolated enum HomeQuickAction: String, CaseIterable, Equatable, Sendable {
-    case addCustomSteps = "com.test.GaitFit.quickAdd"
-    case deductCustomSteps = "com.test.GaitFit.quickDeduct"
+    case add100 = "com.test.GaitFit.quickAdd100"
+    case add1000 = "com.test.GaitFit.quickAdd1000"
+    case add10000 = "com.test.GaitFit.quickAdd10000"
     case autoWalk = "com.test.GaitFit.autoWalk"
 
-    var targetTabIndex: Int {
+    var stepAmount: Int? {
         switch self {
-        case .addCustomSteps, .deductCustomSteps:
-            return 0
+        case .add100:
+            return 100
+        case .add1000:
+            return 1_000
+        case .add10000:
+            return 10_000
+        case .autoWalk:
+            return nil
+        }
+    }
+
+    /// Only Auto Walk navigates to a specific tab; preset step additions execute directly without jumping tabs.
+    var targetTabIndex: Int? {
+        switch self {
+        case .add100, .add1000, .add10000:
+            return nil
         case .autoWalk:
             return 1
         }
@@ -18,35 +33,27 @@ nonisolated enum HomeQuickAction: String, CaseIterable, Equatable, Sendable {
 
     var symbolName: String {
         switch self {
-        case .addCustomSteps:
+        case .add100, .add1000:
             return "plus.circle.fill"
-        case .deductCustomSteps:
-            return "minus.circle.fill"
+        case .add10000:
+            return "bolt.circle.fill"
         case .autoWalk:
             return "figure.walk"
         }
     }
 
     func title(language: AppLanguage) -> String {
-        switch self {
-        case .addCustomSteps:
-            return language.str(.quickActionAddTitle)
-        case .deductCustomSteps:
-            return language.str(.quickActionDeductTitle)
-        case .autoWalk:
-            return language.str(.quickActionAutoWalkTitle)
+        if let amount = stepAmount {
+            return L10n.quickActionAddStepsTitle(amount, language: language)
         }
+        return language.str(.quickActionAutoWalkTitle)
     }
 
     func subtitle(language: AppLanguage) -> String {
-        switch self {
-        case .addCustomSteps:
+        if stepAmount != nil {
             return language.str(.quickActionAddSubtitle)
-        case .deductCustomSteps:
-            return language.str(.quickActionDeductSubtitle)
-        case .autoWalk:
-            return language.str(.quickActionAutoWalkSubtitle)
         }
+        return language.str(.quickActionAutoWalkSubtitle)
     }
 
     /// Strict allowlist parser — ignores unknown or untrusted shortcut identifiers.
@@ -54,12 +61,25 @@ nonisolated enum HomeQuickAction: String, CaseIterable, Equatable, Sendable {
         HomeQuickAction(rawValue: shortcutType)
     }
 
+    /// Strict allowlist parser for widget deep links (`gaitfit://autowalk`).
+    static func from(deepLink url: URL) -> HomeQuickAction? {
+        guard url.scheme?.lowercased() == "gaitfit" else { return nil }
+        switch url.host?.lowercased() {
+        case "autowalk":
+            return .autoWalk
+        default:
+            return nil
+        }
+    }
+
     static func from(testingArgument: String) -> HomeQuickAction? {
         switch testingArgument.lowercased() {
-        case "add":
-            return .addCustomSteps
-        case "deduct":
-            return .deductCustomSteps
+        case "add100":
+            return .add100
+        case "add1000":
+            return .add1000
+        case "add10000":
+            return .add10000
         case "autowalk":
             return .autoWalk
         default:
@@ -68,18 +88,12 @@ nonisolated enum HomeQuickAction: String, CaseIterable, Equatable, Sendable {
     }
 }
 
-nonisolated enum QuickFocusMode: Equatable, Sendable {
-    case add
-    case deduct
-}
-
 @MainActor
 @Observable
 final class QuickActionRouter {
     static let shared = QuickActionRouter()
 
     private(set) var pendingAction: HomeQuickAction?
-    private(set) var pendingQuickFocusMode: QuickFocusMode?
 
     init() {}
 
@@ -88,7 +102,6 @@ final class QuickActionRouter {
     #if DEBUG
         func resetForTesting() {
             pendingAction = nil
-            pendingQuickFocusMode = nil
         }
     #endif
 
@@ -101,32 +114,24 @@ final class QuickActionRouter {
         return true
     }
 
+    @discardableResult
+    func handle(url: URL) -> Bool {
+        guard let action = HomeQuickAction.from(deepLink: url) else {
+            return false
+        }
+        enqueue(action)
+        return true
+    }
+
     func enqueue(_ action: HomeQuickAction) {
         pendingAction = action
     }
 
-    /// Consumes the pending Home Screen Quick Action for tab navigation and primes Quick tab focus if needed.
+    /// Consumes the pending Home Screen Quick Action once.
     func consumePendingAction() -> HomeQuickAction? {
         guard let action = pendingAction else { return nil }
         pendingAction = nil
-
-        switch action {
-        case .addCustomSteps:
-            pendingQuickFocusMode = .add
-        case .deductCustomSteps:
-            pendingQuickFocusMode = .deduct
-        case .autoWalk:
-            pendingQuickFocusMode = nil
-        }
-
         return action
-    }
-
-    /// Consumes the pending Quick tab Add/Deduct focus request once.
-    func consumeQuickFocusMode() -> QuickFocusMode? {
-        guard let mode = pendingQuickFocusMode else { return nil }
-        pendingQuickFocusMode = nil
-        return mode
     }
 
     static func makeShortcutItems(language: AppLanguage) -> [UIApplicationShortcutItem] {

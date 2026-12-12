@@ -7,5 +7,9 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
 	</dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>GaitFit Widget reads today's step total to display live progress on your Home Screen.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>GaitFit Widget writes your selected quick step presets to Apple Health directly from your Home Screen.</string>
 </dict>
 </plist>

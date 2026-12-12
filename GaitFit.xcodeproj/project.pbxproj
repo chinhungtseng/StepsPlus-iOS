@@ -71,6 +71,7 @@
 		AA5000020000000000000001 /* Exceptions for "GaitFit" folder in "GaitFitWidget" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Shared/QuickStepsWidgetSupport.swift,
 				Shared/WalkAttributes.swift,
 			);
 			target = AA6000020000000000000001 /* GaitFitWidget */;
@@ -78,6 +79,7 @@
 		AA5000030000000000000001 /* Exceptions for "GaitFitWidget" folder in "GaitFitWidget" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				GaitFitWidget.entitlements,
 				Info.plist,
 			);
 			target = AA6000020000000000000001 /* GaitFitWidget */;
@@ -606,6 +608,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = GaitFitWidget/GaitFitWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 63Z7P96833;
@@ -636,6 +639,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = GaitFitWidget/GaitFitWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 63Z7P96833;

@@ -144,10 +144,7 @@ nonisolated enum L10nKey: CaseIterable, Sendable {
     case errorHealthKitSaveFailed
 
     // Home Screen Quick Actions
-    case quickActionAddTitle
     case quickActionAddSubtitle
-    case quickActionDeductTitle
-    case quickActionDeductSubtitle
     case quickActionAutoWalkTitle
     case quickActionAutoWalkSubtitle
 }
@@ -188,6 +185,16 @@ nonisolated enum L10n {
         case .traditionalChinese: return "+\(n) 步"
         case .japanese: return "+\(n) 歩"
         case .korean: return "+\(n) 걸음"
+        }
+    }
+
+    static func quickActionAddStepsTitle(_ amount: Int, language: AppLanguage) -> String {
+        let n = amount.formatted(.number)
+        switch language {
+        case .english: return "Add \(n) Steps"
+        case .traditionalChinese: return "新增 \(n) 步"
+        case .japanese: return "\(n) 歩を追加"
+        case .korean: return "\(n) 걸음 추가"
         }
     }
 
@@ -1077,33 +1084,12 @@ nonisolated enum L10n {
                 ko: "Apple 건강에 걸음 수를 저장하지 못했습니다."
             )
 
-        case .quickActionAddTitle:
-            return Entry(
-                en: "Add Custom Steps",
-                zhHant: "新增自訂步數",
-                ja: "カスタム歩数を追加",
-                ko: "직접 걸음 추가"
-            )
         case .quickActionAddSubtitle:
             return Entry(
-                en: "Inject steps to Apple Health",
-                zhHant: "立即寫入步數至 Apple 健康",
-                ja: "Apple ヘルスケアに歩数を追加",
-                ko: "Apple 건강에 걸음 수 추가"
-            )
-        case .quickActionDeductTitle:
-            return Entry(
-                en: "Deduct Custom Steps",
-                zhHant: "扣除自訂步數",
-                ja: "カスタム歩数を差し引く",
-                ko: "직접 걸음 차감"
-            )
-        case .quickActionDeductSubtitle:
-            return Entry(
-                en: "Remove GaitFit-logged steps",
-                zhHant: "安全扣除本 App 紀錄的步數",
-                ja: "このアプリの記録から差し引く",
-                ko: "앱에서 기록한 걸음 수 차감"
+                en: "Add immediately to Apple Health",
+                zhHant: "立即新增至 Apple 健康",
+                ja: "Apple ヘルスケアにすぐ追加",
+                ko: "Apple 건강에 바로 추가"
             )
         case .quickActionAutoWalkTitle:
             return Entry(
