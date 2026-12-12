@@ -53,10 +53,19 @@ final class StepManager {
     // --- ADD STEPS ---
     func inject(
         steps: Double,
+        at date: Date? = nil,
+        spreadMode: StepSpreadMode = .instant,
         completion: @escaping @MainActor (Bool, String) -> Void
     ) {
         guard steps.isFinite, steps > 0 else {
             completion(false, StepValidationError.nonPositive.localizedDescription)
+            return
+        }
+
+        let now = nowProvider()
+        let targetDate = date ?? now
+        guard targetDate <= now.addingTimeInterval(60) else {
+            completion(false, L10n.string(.errorFutureDate, defaults: defaults))
             return
         }
 
@@ -70,9 +79,26 @@ final class StepManager {
             return
         }
 
-        store.saveSteps(steps) { [weak self] success, message in
+        let isSameDayAsToday = calendar.isDate(targetDate, inSameDayAs: now)
+        let customDateForMessage = date
+        let language = AppSettingsReader.load(from: defaults).appLanguage
+
+        store.saveSteps(steps, at: targetDate, spreadMode: spreadMode) { [weak self] success, message in
             if success {
-                self?.recordCachedDelta(steps)
+                if isSameDayAsToday {
+                    self?.recordCachedDelta(steps)
+                }
+                if let customDateForMessage {
+                    completion(
+                        true,
+                        L10n.stepsAddedAtDate(
+                            Int(steps.rounded()),
+                            date: customDateForMessage,
+                            language: language
+                        )
+                    )
+                    return
+                }
             }
             completion(success, message)
         }
@@ -144,6 +170,8 @@ final class StepManager {
     // --- SAFE INJECTION WITH USER LIMITS ---
     func injectSafely(
         steps: Double,
+        at date: Date? = nil,
+        spreadMode: StepSpreadMode = .instant,
         completion: @escaping @MainActor (StepInjectionResult) -> Void
     ) {
         guard steps.isFinite, steps > 0 else {
@@ -151,6 +179,19 @@ final class StepManager {
                 StepInjectionResult(
                     success: false,
                     message: StepValidationError.nonPositive.localizedDescription,
+                    warning: nil
+                )
+            )
+            return
+        }
+
+        let now = nowProvider()
+        let targetDate = date ?? now
+        guard targetDate <= now.addingTimeInterval(60) else {
+            completion(
+                StepInjectionResult(
+                    success: false,
+                    message: L10n.string(.errorFutureDate, defaults: defaults),
                     warning: nil
                 )
             )
@@ -174,23 +215,26 @@ final class StepManager {
         }
 
         if !settings.enableDailyLimit {
-            inject(steps: steps) { success, message in
+            inject(steps: steps, at: date, spreadMode: spreadMode) { success, message in
                 completion(StepInjectionResult(success: success, message: message, warning: nil))
             }
             return
         }
 
-        store.fetchTodayTotalSteps(requestWritePermission: true) { [weak self] fetchedTotal, succeeded in
+        let isSameDayAsToday = calendar.isDate(targetDate, inSameDayAs: now)
+        let handleFetchedTotal: @MainActor (Double, Bool) -> Void = { [weak self] fetchedTotal, succeeded in
             guard let self else { return }
 
             let currentTotal: Double
             if succeeded {
-                let dayStart = self.calendar.startOfDay(for: self.nowProvider())
-                self.updateCachedTodaySteps(fetchedTotal, dayStart: dayStart)
+                if isSameDayAsToday {
+                    let dayStart = self.calendar.startOfDay(for: self.nowProvider())
+                    self.updateCachedTodaySteps(fetchedTotal, dayStart: dayStart)
+                }
                 currentTotal = fetchedTotal
             } else {
-                // Device may be locked (HealthKit reads inaccessible); fall back to today's cached total
-                currentTotal = self.currentCachedTodaySteps()
+                // Device may be locked (HealthKit reads inaccessible); fall back to today's cached total if targeting today
+                currentTotal = isSameDayAsToday ? self.currentCachedTodaySteps() : 0
             }
 
             let newTotal = currentTotal + steps
@@ -222,15 +266,25 @@ final class StepManager {
                 }
             }
 
-            self.inject(steps: steps) { success, message in
+            self.inject(steps: steps, at: date, spreadMode: spreadMode) { success, message in
                 completion(StepInjectionResult(success: success, message: message, warning: warning))
             }
         }
+
+        if date == nil {
+            store.fetchTodayTotalSteps(requestWritePermission: true, completion: handleFetchedTotal)
+        } else {
+            store.fetchTotalSteps(forDay: targetDate, requestWritePermission: true, completion: handleFetchedTotal)
+        }
     }
 
-    func injectSafely(steps: Double) async -> StepInjectionResult {
+    func injectSafely(
+        steps: Double,
+        at date: Date? = nil,
+        spreadMode: StepSpreadMode = .instant
+    ) async -> StepInjectionResult {
         await withCheckedContinuation { continuation in
-            injectSafely(steps: steps) { result in
+            injectSafely(steps: steps, at: date, spreadMode: spreadMode) { result in
                 continuation.resume(returning: result)
             }
         }

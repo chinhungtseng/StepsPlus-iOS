@@ -9,18 +9,33 @@ final class MockHealthStepStore: HealthStepStore {
     var saveFailureMessage: String = "Simulated HealthKit write failure."
     var shouldFailRead: Bool = false
     var entries: [Double] = []
+    var timestampedEntries: [TimestampedStepEntry] = []
     var externalSourceSteps: [String: Double] = [:]
 
     private(set) var savedBatches: [Double] = []
+    private(set) var savedChunks: [StepSampleChunk] = []
 
-    init(initialEntries: [Double] = []) {
+    init(
+        initialEntries: [Double] = [],
+        timestampedEntries: [TimestampedStepEntry] = []
+    ) {
         self.entries = initialEntries
+        self.timestampedEntries = timestampedEntries
     }
 
     nonisolated deinit {}
 
     func saveSteps(
         _ steps: Double,
+        completion: @escaping @MainActor (Bool, String) -> Void
+    ) {
+        saveSteps(steps, at: Date(), spreadMode: .instant, completion: completion)
+    }
+
+    func saveSteps(
+        _ steps: Double,
+        at date: Date,
+        spreadMode: StepSpreadMode,
         completion: @escaping @MainActor (Bool, String) -> Void
     ) {
         guard isAvailable else {
@@ -31,7 +46,16 @@ final class MockHealthStepStore: HealthStepStore {
             completion(false, saveFailureMessage)
             return
         }
-        entries.append(steps)
+        let chunks = StepBackdateSpread.makeChunks(steps: steps, endingAt: date, mode: spreadMode)
+        savedChunks.append(contentsOf: chunks)
+        if Calendar.current.isDateInToday(date) {
+            entries.append(steps)
+        } else {
+            for chunk in chunks {
+                timestampedEntries.append(
+                    TimestampedStepEntry(date: chunk.end, steps: chunk.steps, sourceName: "GaitFit"))
+            }
+        }
         savedBatches.append(steps)
         completion(true, "\(Int(steps.rounded()).formatted(.number)) steps added")
     }
@@ -85,13 +109,33 @@ final class MockHealthStepStore: HealthStepStore {
         requestWritePermission: Bool,
         completion: @escaping @MainActor (_ total: Double, _ succeeded: Bool) -> Void
     ) {
+        fetchTotalSteps(forDay: Date(), requestWritePermission: requestWritePermission, completion: completion)
+    }
+
+    func fetchTotalSteps(
+        forDay day: Date,
+        requestWritePermission: Bool,
+        completion: @escaping @MainActor (_ total: Double, _ succeeded: Bool) -> Void
+    ) {
         guard isAvailable, !shouldFailRead else {
             completion(0, false)
             return
         }
-        let appTotal = entries.reduce(0, +)
-        let externalTotal = externalSourceSteps.values.reduce(0, +)
-        completion(appTotal + externalTotal, true)
+        let calendar = Calendar.current
+        if calendar.isDateInToday(day) {
+            let appTotal =
+                entries.reduce(0, +)
+                + timestampedEntries.filter { calendar.isDateInToday($0.date) }.reduce(0) { $0 + $1.steps }
+            let externalTotal = externalSourceSteps.values.reduce(0, +)
+            completion(appTotal + externalTotal, true)
+        } else {
+            let dayStart = calendar.startOfDay(for: day)
+            let dayEnd = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(86_400)
+            let total = timestampedEntries.filter { $0.date >= dayStart && $0.date < dayEnd }.reduce(0) {
+                $0 + $1.steps
+            }
+            completion(total, true)
+        }
     }
 
     func fetchTodayStepStats(

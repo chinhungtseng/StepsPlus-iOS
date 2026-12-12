@@ -462,4 +462,49 @@ final class GaitFitUITests: XCTestCase {
         let startButton = app.buttons["autowalk.startButton"]
         XCTAssertTrue(startButton.waitForExistence(timeout: uiTimeout))
     }
+
+    @MainActor
+    func testQuickWhenPillExpandsCardBackdatesAndAutoResetsToNow() {
+        // Launch with seeded today steps (1,500) and a custom date 3 days ago pre-selected
+        let app = launchApp(extraArguments: [
+            "--uitesting-seed-steps",
+            "--uitesting-backdate-days=3",
+        ])
+
+        let todaySteps = app.staticTexts["quick.todaySteps"]
+        XCTAssertTrue(todaySteps.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(todaySteps.label, "1,500")
+
+        // Expand collapsible date/time card, switch to Natural Walk, verify Auto-reset to Now defaults ON
+        let whenPill = app.buttons["quick.whenPill"]
+        XCTAssertTrue(whenPill.waitForExistence(timeout: uiTimeout))
+        whenPill.tap()
+
+        let naturalWalkButton = app.buttons["quick.when.spread.naturalWalk"]
+        XCTAssertTrue(naturalWalkButton.waitForExistence(timeout: uiTimeout))
+        naturalWalkButton.tap()
+
+        let autoResetToggle = app.switches["quick.when.autoResetToggle"]
+        XCTAssertTrue(autoResetToggle.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(autoResetToggle.value as? String, "1")
+
+        // Inject 1,000 steps into that past date
+        let preset1000 = app.buttons["quick.preset.1000"]
+        scrollToVisible(preset1000, in: app)
+        preset1000.tap()
+
+        let confirmAlert = app.alerts["Confirm Action"]
+        XCTAssertTrue(confirmAlert.waitForExistence(timeout: uiTimeout))
+        confirmAlert.buttons["Add"].tap()
+
+        // Wait for Auto-reset to Now to restore "When: Now" on the pill
+        if !whenPill.isHittable {
+            app.swipeDown()
+        }
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "When: Now"), evaluatedWith: whenPill)
+        waitForExpectations(timeout: uiTimeout)
+
+        // Today's live counter must stay at 1,500 (backdated steps went to 3 days ago, not Today)
+        XCTAssertEqual(todaySteps.label, "1,500")
+    }
 }
