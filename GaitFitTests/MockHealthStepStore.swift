@@ -113,4 +113,26 @@ final class MockHealthStepStore: HealthStepStore {
         let total = allSources.values.reduce(0, +)
         completion(TodayStepStats(totalSteps: total, sources: sorted))
     }
+
+    func fetchStepAnalytics(
+        completion: @escaping @MainActor (StepAnalyticsSnapshot) -> Void
+    ) {
+        guard isAvailable, !shouldFailRead else {
+            completion(.empty)
+            return
+        }
+        let now = Date()
+        let timestamped = entries.map { (date: now, steps: $0) }
+        let buckets = StepAnalyticsBuilder.buildBuckets(from: timestamped, now: now)
+        fetchTodayStepStats { stats in
+            completion(
+                StepAnalyticsSnapshot(
+                    todayStats: stats,
+                    hourlyBuckets: buckets.hourly,
+                    recentMinuteBuckets: buckets.recentMinutes,
+                    weeklyBuckets: buckets.weekly
+                )
+            )
+        }
+    }
 }

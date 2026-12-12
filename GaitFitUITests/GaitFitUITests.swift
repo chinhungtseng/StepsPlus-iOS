@@ -376,4 +376,42 @@ final class GaitFitUITests: XCTestCase {
         expectation(for: NSPredicate(format: "label == %@", "Settings"), evaluatedWith: settingsTitle)
         waitForExpectations(timeout: uiTimeout)
     }
+
+    @MainActor
+    func testStatsChartsGranularitySwitcherAndInsights() {
+        let app = launchApp(extraArguments: ["--uitesting-seed-steps"])
+        app.tabBars.buttons["Stats"].tap()
+
+        let totalSteps = app.staticTexts["stats.totalSteps"]
+        XCTAssertTrue(totalSteps.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(totalSteps.label, "1,500")
+
+        let activeHours = app.staticTexts["stats.kpi.activeHours"]
+        XCTAssertTrue(activeHours.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(activeHours.label, "1h")
+
+        let callout = app.staticTexts["stats.activityChart.callout"]
+        XCTAssertTrue(callout.waitForExistence(timeout: uiTimeout))
+        XCTAssertTrue(callout.label.contains("1,500"))
+
+        // Switch to 60 Min (5-minute buckets)
+        let minutesButton = app.buttons["stats.chart.range.minutes"]
+        XCTAssertTrue(minutesButton.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(minutesButton, in: app)
+        minutesButton.tap()
+        XCTAssertTrue(callout.label.contains("1,500"))
+
+        // Switch to 7 Days
+        let weeklyButton = app.buttons["stats.chart.range.weekly"]
+        XCTAssertTrue(weeklyButton.waitForExistence(timeout: uiTimeout))
+        weeklyButton.tap()
+        let avgPredicate = NSPredicate(format: "label CONTAINS %@", "7-day avg")
+        expectation(for: avgPredicate, evaluatedWith: callout)
+        waitForExpectations(timeout: uiTimeout)
+
+        // Verify cumulative curve card exists on Stats
+        let cumulativeChart = app.otherElements["stats.cumulativeChart"]
+        scrollToVisible(cumulativeChart, in: app)
+        XCTAssertTrue(cumulativeChart.exists)
+    }
 }

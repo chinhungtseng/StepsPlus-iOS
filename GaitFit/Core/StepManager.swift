@@ -116,6 +116,18 @@ final class StepManager {
         }
     }
 
+    func fetchStepAnalytics() async -> StepAnalyticsSnapshot {
+        await withCheckedContinuation { continuation in
+            store.fetchStepAnalytics { [weak self] snapshot in
+                if let self {
+                    let dayStart = self.calendar.startOfDay(for: self.nowProvider())
+                    self.updateCachedTodaySteps(snapshot.todayStats.totalSteps, dayStart: dayStart)
+                }
+                continuation.resume(returning: snapshot)
+            }
+        }
+    }
+
     func refreshTodayTotalAsync() async {
         await withCheckedContinuation { continuation in
             store.fetchTodayTotalSteps(requestWritePermission: false) { [weak self] total, succeeded in
