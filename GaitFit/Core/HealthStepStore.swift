@@ -18,6 +18,23 @@ nonisolated struct DeductOutcome: Equatable, Sendable {
     let message: String
 }
 
+nonisolated struct AppStepsRangePreview: Equatable, Sendable {
+    let entryCount: Int
+    let totalSteps: Double
+    let errorMessage: String?
+
+    var isEmpty: Bool {
+        entryCount == 0 || totalSteps <= 0
+    }
+}
+
+nonisolated struct EraseAppStepsOutcome: Equatable, Sendable {
+    let success: Bool
+    let deletedEntryCount: Int
+    let deletedSteps: Double
+    let message: String
+}
+
 /// Protocol abstracting HealthKit step persistence so business logic is fully unit-testable.
 @MainActor
 protocol HealthStepStore: AnyObject {
@@ -44,6 +61,16 @@ protocol HealthStepStore: AnyObject {
 
     func fetchStepAnalytics(
         completion: @escaping @MainActor (StepAnalyticsSnapshot) -> Void
+    )
+
+    func previewAppSteps(
+        in range: StepEraseRange,
+        completion: @escaping @MainActor (AppStepsRangePreview) -> Void
+    )
+
+    func eraseAppSteps(
+        in range: StepEraseRange,
+        completion: @escaping @MainActor (EraseAppStepsOutcome) -> Void
     )
 }
 
@@ -529,6 +556,190 @@ final class LiveHealthStepStore: HealthStepStore {
             self.healthStore.execute(query)
         }
     }
+
+    func previewAppSteps(
+        in range: StepEraseRange,
+        completion: @escaping @MainActor (AppStepsRangePreview) -> Void
+    ) {
+        guard range.isValid else {
+            completion(
+                AppStepsRangePreview(entryCount: 0, totalSteps: 0, errorMessage: L10n.string(.eraseInvalidRange)))
+            return
+        }
+        guard isAvailable,
+            let stepType = HKQuantityType.quantityType(forIdentifier: .stepCount)
+        else {
+            completion(AppStepsRangePreview(entryCount: 0, totalSteps: 0, errorMessage: "HealthKit is not available."))
+            return
+        }
+
+        ensureAuthorization(write: false, stepType: stepType) { authorized, errorMessage in
+            guard authorized else {
+                completion(
+                    AppStepsRangePreview(
+                        entryCount: 0,
+                        totalSteps: 0,
+                        errorMessage: errorMessage ?? "Permission denied."
+                    )
+                )
+                return
+            }
+
+            self.queryAppStepSamples(stepType: stepType, in: range) { samples, queryError in
+                if let queryError {
+                    completion(AppStepsRangePreview(entryCount: 0, totalSteps: 0, errorMessage: queryError))
+                    return
+                }
+                let total = samples.reduce(0.0) { $0 + $1.quantity.doubleValue(for: HKUnit.count()) }
+                completion(AppStepsRangePreview(entryCount: samples.count, totalSteps: total, errorMessage: nil))
+            }
+        }
+    }
+
+    func eraseAppSteps(
+        in range: StepEraseRange,
+        completion: @escaping @MainActor (EraseAppStepsOutcome) -> Void
+    ) {
+        guard range.isValid else {
+            completion(
+                EraseAppStepsOutcome(
+                    success: false,
+                    deletedEntryCount: 0,
+                    deletedSteps: 0,
+                    message: L10n.string(.eraseInvalidRange)
+                )
+            )
+            return
+        }
+        guard isAvailable,
+            let stepType = HKQuantityType.quantityType(forIdentifier: .stepCount)
+        else {
+            completion(
+                EraseAppStepsOutcome(
+                    success: false,
+                    deletedEntryCount: 0,
+                    deletedSteps: 0,
+                    message: "HealthKit is not available."
+                )
+            )
+            return
+        }
+
+        ensureAuthorization(write: true, stepType: stepType) { authorized, errorMessage in
+            guard authorized else {
+                completion(
+                    EraseAppStepsOutcome(
+                        success: false,
+                        deletedEntryCount: 0,
+                        deletedSteps: 0,
+                        message: errorMessage ?? "Permission denied."
+                    )
+                )
+                return
+            }
+
+            self.queryAppStepSamples(stepType: stepType, in: range) { samples, queryError in
+                if let queryError {
+                    completion(
+                        EraseAppStepsOutcome(
+                            success: false,
+                            deletedEntryCount: 0,
+                            deletedSteps: 0,
+                            message: queryError
+                        )
+                    )
+                    return
+                }
+                guard !samples.isEmpty else {
+                    completion(
+                        EraseAppStepsOutcome(
+                            success: false,
+                            deletedEntryCount: 0,
+                            deletedSteps: 0,
+                            message: L10n.noAppEntriesInRange(appName: Bundle.main.appName)
+                        )
+                    )
+                    return
+                }
+
+                let totalSteps = samples.reduce(0.0) { $0 + $1.quantity.doubleValue(for: HKUnit.count()) }
+                let totalCount = samples.count
+                self.deleteSamplesInChunks(samples, chunkSize: 500) { success, deleteError in
+                    guard success else {
+                        completion(
+                            EraseAppStepsOutcome(
+                                success: false,
+                                deletedEntryCount: 0,
+                                deletedSteps: 0,
+                                message: deleteError ?? "Failed to erase steps."
+                            )
+                        )
+                        return
+                    }
+                    completion(
+                        EraseAppStepsOutcome(
+                            success: true,
+                            deletedEntryCount: totalCount,
+                            deletedSteps: totalSteps,
+                            message: L10n.erasedStepsToast(steps: Int(totalSteps.rounded()), entryCount: totalCount)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private func queryAppStepSamples(
+        stepType: HKQuantityType,
+        in range: StepEraseRange,
+        completion: @escaping @MainActor ([HKQuantitySample], String?) -> Void
+    ) {
+        let sourcePredicate = HKQuery.predicateForObjects(from: HKSource.default())
+        let datePredicate = HKQuery.predicateForSamples(
+            withStart: range.start,
+            end: range.end,
+            options: .strictStartDate
+        )
+        let compoundPredicate = NSCompoundPredicate(andPredicateWithSubpredicates: [sourcePredicate, datePredicate])
+        let sortDescriptor = NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)
+
+        let query = HKSampleQuery(
+            sampleType: stepType,
+            predicate: compoundPredicate,
+            limit: HKObjectQueryNoLimit,
+            sortDescriptors: [sortDescriptor]
+        ) { _, results, error in
+            let samples = (results as? [HKQuantitySample]) ?? []
+            let errorDesc = error?.localizedDescription
+            Task { @MainActor in
+                completion(samples, errorDesc)
+            }
+        }
+        healthStore.execute(query)
+    }
+
+    private func deleteSamplesInChunks(
+        _ samples: [HKQuantitySample],
+        chunkSize: Int,
+        completion: @escaping @MainActor (Bool, String?) -> Void
+    ) {
+        guard !samples.isEmpty else {
+            completion(true, nil)
+            return
+        }
+        let batch = Array(samples.prefix(chunkSize))
+        let remaining = Array(samples.dropFirst(chunkSize))
+        healthStore.delete(batch) { success, error in
+            let errorDesc = error?.localizedDescription
+            Task { @MainActor in
+                guard success else {
+                    completion(false, errorDesc)
+                    return
+                }
+                self.deleteSamplesInChunks(remaining, chunkSize: chunkSize, completion: completion)
+            }
+        }
+    }
 }
 
 #if DEBUG
@@ -541,12 +752,14 @@ final class LiveHealthStepStore: HealthStepStore {
 
         init(
             initialEntries: [Double] = [],
+            historicalAppEntries: [TimestampedStepEntry] = [],
             externalEntries: [TimestampedStepEntry] = [],
             appSourceName: String = "GaitFit",
             now: Date = Date()
         ) {
             self.entries =
                 initialEntries.map { TimestampedStepEntry(date: now, steps: $0, sourceName: appSourceName) }
+                + historicalAppEntries
                 + externalEntries
             self.appSourceName = appSourceName
         }
@@ -652,6 +865,61 @@ final class LiveHealthStepStore: HealthStepStore {
                     )
                 )
             }
+        }
+
+        func previewAppSteps(
+            in range: StepEraseRange,
+            completion: @escaping @MainActor (AppStepsRangePreview) -> Void
+        ) {
+            guard range.isValid else {
+                completion(
+                    AppStepsRangePreview(entryCount: 0, totalSteps: 0, errorMessage: L10n.string(.eraseInvalidRange))
+                )
+                return
+            }
+            let matching = entries.filter { $0.sourceName == appSourceName && range.contains($0.date) }
+            let total = matching.reduce(0) { $0 + $1.steps }
+            completion(AppStepsRangePreview(entryCount: matching.count, totalSteps: total, errorMessage: nil))
+        }
+
+        func eraseAppSteps(
+            in range: StepEraseRange,
+            completion: @escaping @MainActor (EraseAppStepsOutcome) -> Void
+        ) {
+            guard range.isValid else {
+                completion(
+                    EraseAppStepsOutcome(
+                        success: false,
+                        deletedEntryCount: 0,
+                        deletedSteps: 0,
+                        message: L10n.string(.eraseInvalidRange)
+                    )
+                )
+                return
+            }
+            let matching = entries.filter { $0.sourceName == appSourceName && range.contains($0.date) }
+            guard !matching.isEmpty else {
+                completion(
+                    EraseAppStepsOutcome(
+                        success: false,
+                        deletedEntryCount: 0,
+                        deletedSteps: 0,
+                        message: L10n.noAppEntriesInRange(appName: appSourceName)
+                    )
+                )
+                return
+            }
+            let deletedSteps = matching.reduce(0) { $0 + $1.steps }
+            let deletedCount = matching.count
+            entries.removeAll { $0.sourceName == appSourceName && range.contains($0.date) }
+            completion(
+                EraseAppStepsOutcome(
+                    success: true,
+                    deletedEntryCount: deletedCount,
+                    deletedSteps: deletedSteps,
+                    message: L10n.erasedStepsToast(steps: Int(deletedSteps.rounded()), entryCount: deletedCount)
+                )
+            )
         }
     }
 #endif

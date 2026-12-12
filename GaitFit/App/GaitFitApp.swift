@@ -72,6 +72,16 @@ struct GaitFitApp: App {
             }
 
             let initialSteps: [Double] = arguments.contains("--uitesting-seed-steps") ? [1_500] : []
+            var historicalAppEntries: [TimestampedStepEntry] = []
+            if arguments.contains("--uitesting-seed-yesterday") {
+                let calendar = Calendar.current
+                let yesterdayNoon =
+                    calendar.date(byAdding: .hour, value: -12, to: calendar.startOfDay(for: Date()))
+                    ?? Date().addingTimeInterval(-86_400)
+                historicalAppEntries.append(
+                    TimestampedStepEntry(date: yesterdayNoon, steps: 3_200, sourceName: "GaitFit")
+                )
+            }
             var externalEntries: [TimestampedStepEntry] = []
             if arguments.contains("--uitesting-seed-multisource") {
                 let now = Date()
@@ -83,6 +93,7 @@ struct GaitFitApp: App {
             StepManager.shared.configureForTesting(
                 store: InMemoryHealthStepStore(
                     initialEntries: initialSteps,
+                    historicalAppEntries: historicalAppEntries,
                     externalEntries: externalEntries
                 )
             )
