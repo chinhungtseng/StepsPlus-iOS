@@ -592,6 +592,7 @@ struct QuickInjectView: View {
         }
         .buttonStyle(.plain)
         .disabled(isProcessing)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(identifier)
     }
 

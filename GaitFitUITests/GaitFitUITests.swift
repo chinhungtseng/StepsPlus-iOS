@@ -430,4 +430,36 @@ final class GaitFitUITests: XCTestCase {
         scrollToVisible(cumulativeChart, in: app)
         XCTAssertTrue(cumulativeChart.exists)
     }
+
+    @MainActor
+    func testQuickActionAddPresetInjectsDirectlyWithoutOpeningSheetOrKeyboard() {
+        let app = launchApp(extraArguments: [
+            "--uitesting-seed-steps",
+            "--uitesting-quick-action=add1000",
+        ])
+
+        // Seeded 1,500 steps + 1,000 preset quick action = 2,500 steps directly with no confirmation sheet
+        let todaySteps = app.staticTexts["quick.todaySteps"]
+        XCTAssertTrue(todaySteps.waitForExistence(timeout: uiTimeout))
+        expectation(for: NSPredicate(format: "label == %@", "2,500"), evaluatedWith: todaySteps)
+        waitForExpectations(timeout: uiTimeout)
+
+        // Ensure no text field was forced into focus
+        let customField = app.textFields["quick.customField"]
+        if customField.exists {
+            XCTAssertFalse((customField.value(forKey: "hasKeyboardFocus") as? Bool) == true)
+        }
+    }
+
+    @MainActor
+    func testQuickActionAutoWalkLaunchesDirectlyToAutoWalkTab() {
+        let app = launchApp(extraArguments: ["--uitesting-quick-action=autowalk"])
+
+        let statusLabel = app.staticTexts["autowalk.statusLabel"]
+        XCTAssertTrue(statusLabel.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(statusLabel.label, "READY")
+
+        let startButton = app.buttons["autowalk.startButton"]
+        XCTAssertTrue(startButton.waitForExistence(timeout: uiTimeout))
+    }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WidgetKit
 
 struct StepInjectionResult: Equatable, Sendable {
     let success: Bool
@@ -239,6 +240,7 @@ final class StepManager {
         cachedDayStart = dayStart
         todaySteps = max(0, total)
         hasLoadedTodaySteps = true
+        WidgetCenter.shared.reloadTimelines(ofKind: QuickStepsWidgetSpec.kind)
     }
 
     private func currentCachedTodaySteps() -> Double {
@@ -260,5 +262,6 @@ final class StepManager {
             todaySteps = max(0, delta)
         }
         hasLoadedTodaySteps = true
+        WidgetCenter.shared.reloadTimelines(ofKind: QuickStepsWidgetSpec.kind)
     }
 }

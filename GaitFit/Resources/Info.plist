@@ -2,8 +2,64 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.test.GaitFit</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>gaitfit</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
 	<true/>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>plus.circle.fill</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Add immediately to Apple Health</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Add 100 Steps</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.test.GaitFit.quickAdd100</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>plus.circle.fill</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Add immediately to Apple Health</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Add 1,000 Steps</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.test.GaitFit.quickAdd1000</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>bolt.circle.fill</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Add immediately to Apple Health</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Add 10,000 Steps</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.test.GaitFit.quickAdd10000</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>figure.walk</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Start gradual step simulation</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Auto Walk</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.test.GaitFit.autoWalk</string>
+		</dict>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

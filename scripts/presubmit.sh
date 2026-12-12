@@ -97,15 +97,17 @@ if [[ "$RUN_LINT" == "true" ]]; then
     fi
 
     # Validate all plist and entitlements files
-    for plist in GaitFit/Resources/Info.plist GaitFit/Resources/GaitFit.entitlements GaitFitWidget/Info.plist; do
+    for plist in GaitFit/Resources/Info.plist GaitFit/Resources/GaitFit.entitlements GaitFitWidget/Info.plist GaitFitWidget/GaitFitWidget.entitlements; do
         plutil -lint "$plist" >/dev/null
     done
 
-    # Verify HealthKit entitlement is present
-    if ! grep -q 'com.apple.developer.healthkit' GaitFit/Resources/GaitFit.entitlements; then
-        echo "CONFIG ERROR: Missing com.apple.developer.healthkit in GaitFit.entitlements."
-        exit 1
-    fi
+    # Verify HealthKit entitlement is present in both main app and interactive widget extension
+    for ent in GaitFit/Resources/GaitFit.entitlements GaitFitWidget/GaitFitWidget.entitlements; do
+        if ! grep -q 'com.apple.developer.healthkit' "$ent"; then
+            echo "CONFIG ERROR: Missing com.apple.developer.healthkit in $ent."
+            exit 1
+        fi
+    done
 
     echo "    Security & plist audit passed."
 fi

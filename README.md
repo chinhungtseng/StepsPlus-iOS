@@ -44,6 +44,9 @@ View Apple Health's deduplicated daily total alongside interactive **Swift Chart
 * **Exact Deduction:** Queries past HealthKit records created by GaitFit with bounded initial queries, removes them safely, and re-saves any excess remainder so deducting e.g. 100 steps from a 10,000-step entry leaves 9,900 intact.
 * **Safety Safeguards & Input Hardening:** Adjustable single-injection cap (default 50,000, configurable 1,000–500,000 from Quick or Settings), strict `StepInputValidator` checks (rejecting `NaN`, infinity, negative values, and overflow), SQLite-aggregated `HKStatisticsQuery` daily maximum enforcement (with locked-screen fallback caching), bounds-clamped settings, and customizable approach warnings (50–95%).
 * **Deduplicated Daily Statistics & Interactive Charts:** Displays Apple Health's exact deduplicated daily step total, estimated distance/energy/active hours, interactive Swift Charts (**Hours**, **60 Min** in 5-minute buckets, and **7 Days** with daily limit reference line) stacked & categorized by data source with interactive source filter chips, a **Cumulative Today** pace curve, and color-matched per-source breakdowns with pull-to-refresh.
+* **Home Screen Quick Actions & Interactive Widget:**
+  * **Interactive Home Screen Widget (`Quick Steps`):** Add Small or Medium widgets showing live daily steps with one-tap **`+100`**, **`+1,000`**, and **`+10,000`** interactive `AppIntent` buttons (`openAppWhenRun = false`) that inject directly into Apple Health **without opening the app**, plus an **Auto Walk** shortcut pill.
+  * **Home Screen Quick Actions:** Long-press the GaitFit app icon for **`Add 100 Steps`**, **`Add 1,000 Steps`**, **`Add 10,000 Steps`** (direct safeguarded injection with toast feedback, no tab jump), or **`Auto Walk`** — dynamically localized across all 4 supported languages.
 * **App Intents & Shortcuts:** Native `QuickInjectIntent` ("Inject steps in GaitFit") with confirmation prompts and full safeguard enforcement for Siri, Shortcuts, Control Center, and the Action Button.
 * **Zero Third-Party Dependencies & Privacy-Safe Logging:** 100% native Apple frameworks, Swift 6 strict concurrency, and `OSLog` structured logging with zero unredacted `print()` output.
 
@@ -55,14 +58,14 @@ View Apple Health's deduplicated daily total alongside interactive **Swift Chart
 .
 ├── GaitFit.xcodeproj/            # Xcode project (GaitFit, GaitFitWidget, GaitFitTests, GaitFitUITests)
 ├── GaitFit/
-│   ├── App/                      # GaitFitApp, NotificationDelegate
-│   ├── Core/                     # HealthStepStore, StepManager, StepInputValidator, AppSettings, AppLanguage, L10n, QuickPresetStore, WalkPresetStore, BackgroundAudioManager
+│   ├── App/                      # GaitFitApp, GaitFitAppDelegate, NotificationDelegate
+│   ├── Core/                     # HealthStepStore, StepManager, StepAnalytics, StepInputValidator, HomeQuickAction, AppSettings, AppLanguage, L10n, QuickPresetStore, WalkPresetStore, BackgroundAudioManager
 │   ├── Features/                 # Quick, AutoWalk, Stats, Settings, Root
 │   ├── Intents/                  # GaitFitIntents (App Intents & Shortcuts)
-│   ├── Shared/                   # WalkAttributes (shared with GaitFitWidget)
+│   ├── Shared/                   # WalkAttributes, QuickStepsWidgetSupport (shared with GaitFitWidget)
 │   ├── Theme/                    # AppTheme & Swiss Minimalist components
 │   └── Resources/                # Assets.xcassets (Light/Dark/Tinted AppIcon), Info.plist, GaitFit.entitlements
-├── GaitFitWidget/                # GaitFitWidgetBundle, GaitFitLiveActivity
+├── GaitFitWidget/                # GaitFitWidgetBundle, GaitFitQuickStepsWidget, GaitFitLiveActivity, GaitFitWidget.entitlements
 ├── GaitFitTests/                 # 20 unit tests (validation, HealthKit logic, AutoWalk, WAV format)
 ├── GaitFitUITests/               # End-to-end XCUITest regression suite
 ├── scripts/

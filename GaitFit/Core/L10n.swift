@@ -142,6 +142,11 @@ nonisolated enum L10nKey: CaseIterable, Sendable {
     case errorEmptyTitle
     case errorHealthKitDenied
     case errorHealthKitSaveFailed
+
+    // Home Screen Quick Actions
+    case quickActionAddSubtitle
+    case quickActionAutoWalkTitle
+    case quickActionAutoWalkSubtitle
 }
 
 nonisolated enum L10n {
@@ -180,6 +185,16 @@ nonisolated enum L10n {
         case .traditionalChinese: return "+\(n) 步"
         case .japanese: return "+\(n) 歩"
         case .korean: return "+\(n) 걸음"
+        }
+    }
+
+    static func quickActionAddStepsTitle(_ amount: Int, language: AppLanguage) -> String {
+        let n = amount.formatted(.number)
+        switch language {
+        case .english: return "Add \(n) Steps"
+        case .traditionalChinese: return "新增 \(n) 步"
+        case .japanese: return "\(n) 歩を追加"
+        case .korean: return "\(n) 걸음 추가"
         }
     }
 
@@ -1067,6 +1082,28 @@ nonisolated enum L10n {
                 zhHant: "無法將步數儲存至 Apple 健康。",
                 ja: "ヘルスケアへの歩数の保存に失敗しました。",
                 ko: "Apple 건강에 걸음 수를 저장하지 못했습니다."
+            )
+
+        case .quickActionAddSubtitle:
+            return Entry(
+                en: "Add immediately to Apple Health",
+                zhHant: "立即新增至 Apple 健康",
+                ja: "Apple ヘルスケアにすぐ追加",
+                ko: "Apple 건강에 바로 추가"
+            )
+        case .quickActionAutoWalkTitle:
+            return Entry(
+                en: "Auto Walk",
+                zhHant: "自動步行",
+                ja: "オートウォーク",
+                ko: "자동 걷기"
+            )
+        case .quickActionAutoWalkSubtitle:
+            return Entry(
+                en: "Start gradual step simulation",
+                zhHant: "開始背景平滑步數模擬",
+                ja: "バックグラウンド歩行シミュレーション",
+                ko: "백그라운드 자동 걷기 시작"
             )
         }
     }
