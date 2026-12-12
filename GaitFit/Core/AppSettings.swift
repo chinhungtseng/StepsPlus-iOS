@@ -10,6 +10,7 @@ nonisolated enum AppSettingsKey {
     static let enableLiveActivity = "enableLiveActivity"
     static let liveActivityInterval = "liveActivityInterval"
     static let walkPresets = "walkPresets"
+    static let quickPresets = "quickPresets"
 }
 
 nonisolated enum AppSettingsBounds {

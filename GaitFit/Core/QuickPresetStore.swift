@@ -1,0 +1,142 @@
+import Foundation
+import Observation
+
+nonisolated enum QuickPresetValidationError: LocalizedError, Equatable, Sendable {
+    case invalidAmount(range: ClosedRange<Int>)
+    case duplicateAmount(Int)
+    case presetLimitReached(max: Int)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidAmount(let range):
+            return
+                "Enter a step count between \(range.lowerBound.formatted(.number)) and \(range.upperBound.formatted(.number))."
+        case .duplicateAmount(let amount):
+            return "\(amount.formatted(.number)) steps is already in your presets."
+        case .presetLimitReached(let max):
+            return "You can save up to \(max) quick presets."
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class QuickPresetStore {
+    static let shared = QuickPresetStore()
+
+    nonisolated static let defaultPresets: [Int] = [100, 1_000, 2_000, 3_000, 5_000, 10_000]
+    nonisolated static let allowedRange = 1...Int(StepInputValidator.maxSingleInjection)
+    nonisolated static let maxPresetCount = 12
+
+    private(set) var presets: [Int]
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        self.presets = Self.loadPresets(from: defaults)
+    }
+
+    nonisolated deinit {}
+
+    #if DEBUG
+        func resetForTesting() {
+            defaults.removeObject(forKey: AppSettingsKey.quickPresets)
+            presets = Self.defaultPresets
+        }
+    #endif
+
+    @discardableResult
+    func addPreset(text: String) -> Result<Int, QuickPresetValidationError> {
+        guard presets.count < Self.maxPresetCount else {
+            return .failure(.presetLimitReached(max: Self.maxPresetCount))
+        }
+
+        switch Self.parseAmount(text) {
+        case .failure(let error):
+            return .failure(error)
+        case .success(let amount):
+            guard !presets.contains(amount) else {
+                return .failure(.duplicateAmount(amount))
+            }
+            presets.append(amount)
+            presets.sort()
+            persist()
+            return .success(amount)
+        }
+    }
+
+    @discardableResult
+    func updatePreset(oldAmount: Int, newText: String) -> Result<Int, QuickPresetValidationError> {
+        switch Self.parseAmount(newText) {
+        case .failure(let error):
+            return .failure(error)
+        case .success(let newAmount):
+            if newAmount == oldAmount {
+                return .success(newAmount)
+            }
+            guard !presets.contains(newAmount) else {
+                return .failure(.duplicateAmount(newAmount))
+            }
+            if let index = presets.firstIndex(of: oldAmount) {
+                presets[index] = newAmount
+            } else {
+                guard presets.count < Self.maxPresetCount else {
+                    return .failure(.presetLimitReached(max: Self.maxPresetCount))
+                }
+                presets.append(newAmount)
+            }
+            presets.sort()
+            persist()
+            return .success(newAmount)
+        }
+    }
+
+    func removePreset(_ amount: Int) {
+        presets.removeAll { $0 == amount }
+        persist()
+    }
+
+    func restoreDefaults() {
+        presets = Self.defaultPresets
+        persist()
+    }
+
+    nonisolated static func parseAmount(_ rawText: String) -> Result<Int, QuickPresetValidationError> {
+        let cleaned =
+            rawText
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: "")
+            .replacingOccurrences(of: "_", with: "")
+            .replacingOccurrences(of: " ", with: "")
+        guard !cleaned.isEmpty,
+            cleaned.allSatisfy(\.isNumber),
+            let parsed = Int(cleaned),
+            allowedRange.contains(parsed)
+        else {
+            return .failure(.invalidAmount(range: allowedRange))
+        }
+        return .success(parsed)
+    }
+
+    private func persist() {
+        if let encoded = try? JSONEncoder().encode(presets) {
+            defaults.set(encoded, forKey: AppSettingsKey.quickPresets)
+        }
+    }
+
+    private static func loadPresets(from defaults: UserDefaults) -> [Int] {
+        guard let data = defaults.data(forKey: AppSettingsKey.quickPresets) else {
+            return defaultPresets
+        }
+        guard let decoded = try? JSONDecoder().decode([Int].self, from: data) else {
+            return defaultPresets
+        }
+        var seen = Set<Int>()
+        let sanitized =
+            decoded
+            .filter { allowedRange.contains($0) && seen.insert($0).inserted }
+            .prefix(maxPresetCount)
+            .sorted()
+        return Array(sanitized)
+    }
+}

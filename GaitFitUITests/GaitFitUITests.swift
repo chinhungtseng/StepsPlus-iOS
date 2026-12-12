@@ -89,6 +89,58 @@ final class GaitFitUITests: XCTestCase {
     }
 
     @MainActor
+    func testQuickCustomPresetsAddInjectAndRemove() {
+        let app = launchApp()
+
+        let addButton = app.buttons["quick.presets.addButton"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(addButton, in: app)
+        addButton.tap()
+
+        let amountField = app.textFields["quick.presetEditor.amountField"]
+        XCTAssertTrue(amountField.waitForExistence(timeout: uiTimeout))
+        amountField.tap()
+        amountField.typeText("2500")
+
+        dismissKeyboardIfPresent(in: app)
+        let saveButton = app.buttons["quick.presetEditor.saveButton"]
+        XCTAssertTrue(saveButton.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(saveButton, in: app)
+        saveButton.tap()
+
+        let customPreset = app.buttons["quick.preset.2500"]
+        XCTAssertTrue(customPreset.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(customPreset, in: app)
+        customPreset.tap()
+
+        let confirmAlert = app.alerts["Confirm Action"]
+        XCTAssertTrue(confirmAlert.waitForExistence(timeout: uiTimeout))
+        confirmAlert.buttons["Add"].tap()
+
+        let todaySteps = app.staticTexts["quick.todaySteps"]
+        XCTAssertTrue(todaySteps.waitForExistence(timeout: uiTimeout))
+        let injectedPredicate = NSPredicate(format: "label == %@", "2,500")
+        expectation(for: injectedPredicate, evaluatedWith: todaySteps)
+        waitForExpectations(timeout: uiTimeout)
+
+        // Enter Edit mode and delete the custom 2,500 preset
+        let editButton = app.buttons["quick.presets.editButton"]
+        if !editButton.isHittable {
+            app.swipeDown()
+        }
+        editButton.tap()
+
+        let deleteCustom = app.buttons["quick.preset.delete.2500"]
+        XCTAssertTrue(deleteCustom.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(deleteCustom, in: app)
+        deleteCustom.tap()
+
+        let gonePredicate = NSPredicate(format: "exists == false")
+        expectation(for: gonePredicate, evaluatedWith: customPreset)
+        waitForExpectations(timeout: uiTimeout)
+    }
+
+    @MainActor
     func testAutoWalkStartPauseResumeAndStopFlow() {
         let app = launchApp()
         app.tabBars.buttons["Auto Walk"].tap()
