@@ -4,6 +4,7 @@ struct QuickInjectView: View {
     @Environment(\.appLanguage) private var lang
     private var stepManager = StepManager.shared
     @Bindable private var presetStore = QuickPresetStore.shared
+    private var quickActionRouter = QuickActionRouter.shared
 
     @AppStorage(AppSettingsKey.enableDailyLimit) private var enableDailyLimit = true
     @AppStorage(AppSettingsKey.dailyStepLimit) private var dailyStepLimit = AppSettingsBounds.defaultDailyStepLimit
@@ -24,6 +25,7 @@ struct QuickInjectView: View {
     @State private var showToast = false
     @State private var toastMessage = ""
     @State private var toastDismissTask: Task<Void, Never>?
+    @State private var quickActionFocusTask: Task<Void, Never>?
     @State private var tapHapticCount = 0
     @State private var successHapticCount = 0
     @FocusState private var isCustomFieldFocused: Bool
@@ -53,119 +55,131 @@ struct QuickInjectView: View {
             AppTheme.canvas.ignoresSafeArea()
             AmbientHeaderGlow(tint: activeTint)
 
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 15) {
-                    // Header
-                    HStack(alignment: .center, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(Bundle.main.appName)
-                                .font(.system(size: 30, weight: .bold, design: .rounded))
-                                .foregroundStyle(AppTheme.ink)
-                                .accessibilityIdentifier("quick.title")
-                            Text(isAdding ? lang.str(.quickSubtitleAdd) : lang.str(.quickSubtitleDeduct))
-                                .font(.system(size: 13))
-                                .foregroundStyle(AppTheme.mutedInk)
+            ScrollViewReader { scrollProxy in
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 15) {
+                        // Header
+                        HStack(alignment: .center, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(Bundle.main.appName)
+                                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                                    .foregroundStyle(AppTheme.ink)
+                                    .accessibilityIdentifier("quick.title")
+                                Text(isAdding ? lang.str(.quickSubtitleAdd) : lang.str(.quickSubtitleDeduct))
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(AppTheme.mutedInk)
+                            }
+
+                            Spacer()
+
+                            ThemeToggleButton()
                         }
+                        .padding(.top, 8)
 
-                        Spacer()
-
-                        ThemeToggleButton()
-                    }
-                    .padding(.top, 8)
-
-                    // Live Today Progress Banner
-                    if stepManager.hasLoadedTodaySteps {
-                        VStack(spacing: 10) {
-                            HStack(alignment: .firstTextBaseline) {
-                                HStack(spacing: 6) {
-                                    Circle()
-                                        .fill(AppTheme.accent)
-                                        .frame(width: 7, height: 7)
-                                    Text(lang.str(.todayBadge))
-                                        .font(.system(size: 10, weight: .bold))
-                                        .tracking(1.1)
-                                        .foregroundStyle(AppTheme.mutedInk)
-                                }
-
-                                Spacer()
-
-                                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                                    Text(Int(stepManager.todaySteps.rounded()).formatted(.number))
-                                        .font(.system(size: 16, weight: .bold, design: .rounded))
-                                        .monospacedDigit()
-                                        .contentTransition(.numericText())
-                                        .foregroundStyle(AppTheme.ink)
-                                        .accessibilityIdentifier("quick.todaySteps")
-                                    if enableDailyLimit {
-                                        Text("/ \(dailyStepLimit.formatted(.number))")
-                                            .font(.system(size: 12, weight: .medium, design: .rounded))
-                                            .monospacedDigit()
-                                            .foregroundStyle(AppTheme.mutedInk)
-                                    } else {
-                                        Text(lang.str(.stepsUnit))
-                                            .font(.system(size: 12, weight: .medium))
+                        // Live Today Progress Banner
+                        if stepManager.hasLoadedTodaySteps {
+                            VStack(spacing: 10) {
+                                HStack(alignment: .firstTextBaseline) {
+                                    HStack(spacing: 6) {
+                                        Circle()
+                                            .fill(AppTheme.accent)
+                                            .frame(width: 7, height: 7)
+                                        Text(lang.str(.todayBadge))
+                                            .font(.system(size: 10, weight: .bold))
+                                            .tracking(1.1)
                                             .foregroundStyle(AppTheme.mutedInk)
                                     }
+
+                                    Spacer()
+
+                                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                        Text(Int(stepManager.todaySteps.rounded()).formatted(.number))
+                                            .font(.system(size: 16, weight: .bold, design: .rounded))
+                                            .monospacedDigit()
+                                            .contentTransition(.numericText())
+                                            .foregroundStyle(AppTheme.ink)
+                                            .accessibilityIdentifier("quick.todaySteps")
+                                        if enableDailyLimit {
+                                            Text("/ \(dailyStepLimit.formatted(.number))")
+                                                .font(.system(size: 12, weight: .medium, design: .rounded))
+                                                .monospacedDigit()
+                                                .foregroundStyle(AppTheme.mutedInk)
+                                        } else {
+                                            Text(lang.str(.stepsUnit))
+                                                .font(.system(size: 12, weight: .medium))
+                                                .foregroundStyle(AppTheme.mutedInk)
+                                        }
+                                    }
+                                }
+
+                                if enableDailyLimit {
+                                    MinimalProgressBar(
+                                        progress: dailyProgressRatio,
+                                        tint: dailyProgressRatio >= 0.95 ? AppTheme.warning : AppTheme.accent,
+                                        secondaryTint: dailyProgressRatio >= 0.95
+                                            ? AppTheme.destructive
+                                            : AppTheme.accentSecondary,
+                                        height: 5
+                                    )
                                 }
                             }
+                            .fancyCard(cornerRadius: 18, padding: 14)
+                        }
 
-                            if enableDailyLimit {
-                                MinimalProgressBar(
-                                    progress: dailyProgressRatio,
-                                    tint: dailyProgressRatio >= 0.95 ? AppTheme.warning : AppTheme.accent,
-                                    secondaryTint: dailyProgressRatio >= 0.95
-                                        ? AppTheme.destructive
-                                        : AppTheme.accentSecondary,
-                                    height: 5
-                                )
+                        // Matched-Geometry Sliding Mode Toggle
+                        HStack(spacing: 4) {
+                            modeButton(
+                                title: lang.str(.addSteps),
+                                symbol: "plus",
+                                selected: isAdding,
+                                tint: AppTheme.accent,
+                                identifier: "quick.mode.add"
+                            ) {
+                                withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                                    isAdding = true
+                                }
+                            }
+                            modeButton(
+                                title: lang.str(.deduct),
+                                symbol: "minus",
+                                selected: !isAdding,
+                                tint: AppTheme.destructive,
+                                identifier: "quick.mode.deduct"
+                            ) {
+                                withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                                    isAdding = false
+                                }
                             }
                         }
-                        .fancyCard(cornerRadius: 18, padding: 14)
+                        .padding(4)
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(AppTheme.subtleFill)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .strokeBorder(AppTheme.border, lineWidth: 1)
+                        )
+
+                        quickPresetsSection
+
+                        customAmountSection
+                            .id("quick.customAmountSection")
                     }
-
-                    // Matched-Geometry Sliding Mode Toggle
-                    HStack(spacing: 4) {
-                        modeButton(
-                            title: lang.str(.addSteps),
-                            symbol: "plus",
-                            selected: isAdding,
-                            tint: AppTheme.accent,
-                            identifier: "quick.mode.add"
-                        ) {
-                            withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
-                                isAdding = true
-                            }
-                        }
-                        modeButton(
-                            title: lang.str(.deduct),
-                            symbol: "minus",
-                            selected: !isAdding,
-                            tint: AppTheme.destructive,
-                            identifier: "quick.mode.deduct"
-                        ) {
-                            withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
-                                isAdding = false
-                            }
-                        }
-                    }
-                    .padding(4)
-                    .background(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(AppTheme.subtleFill)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(AppTheme.border, lineWidth: 1)
-                    )
-
-                    quickPresetsSection
-
-                    customAmountSection
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 36)
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 36)
+                .scrollDismissesKeyboard(.interactively)
+                .onAppear {
+                    applyPendingQuickFocus(using: scrollProxy)
+                }
+                .onChange(of: quickActionRouter.pendingQuickFocusMode) { _, _ in
+                    applyPendingQuickFocus(using: scrollProxy)
+                }
+                .onDisappear {
+                    quickActionFocusTask?.cancel()
+                }
             }
-            .scrollDismissesKeyboard(.interactively)
 
             if showToast {
                 FloatingToastPill(message: toastMessage)
@@ -592,7 +606,30 @@ struct QuickInjectView: View {
         }
         .buttonStyle(.plain)
         .disabled(isProcessing)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(identifier)
+    }
+
+    private func applyPendingQuickFocus(using proxy: ScrollViewProxy) {
+        guard let mode = quickActionRouter.consumeQuickFocusMode() else { return }
+        isEditingPresets = false
+        showAddPresetSheet = false
+        showSingleCapSheet = false
+        presetBeingEdited = nil
+
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+            isAdding = (mode == .add)
+        }
+
+        quickActionFocusTask?.cancel()
+        quickActionFocusTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.25)) {
+                proxy.scrollTo("quick.customAmountSection", anchor: .center)
+            }
+            isCustomFieldFocused = true
+        }
     }
 
     private func prepareForAction(steps: Double) {

@@ -430,4 +430,57 @@ final class GaitFitUITests: XCTestCase {
         scrollToVisible(cumulativeChart, in: app)
         XCTAssertTrue(cumulativeChart.exists)
     }
+
+    @MainActor
+    func testQuickActionDeductLaunchesInDeductModeAndAutoFocusesCustomAmount() {
+        let app = launchApp(extraArguments: [
+            "--uitesting-seed-steps",
+            "--uitesting-quick-action=deduct",
+        ])
+
+        let deductModeButton = app.buttons["quick.mode.deduct"]
+        XCTAssertTrue(deductModeButton.waitForExistence(timeout: uiTimeout))
+        let selectedPredicate = NSPredicate(format: "selected == true")
+        expectation(for: selectedPredicate, evaluatedWith: deductModeButton)
+        waitForExpectations(timeout: uiTimeout)
+
+        let customField = app.textFields["quick.customField"]
+        XCTAssertTrue(customField.waitForExistence(timeout: uiTimeout))
+        let focusPredicate = NSPredicate(format: "hasKeyboardFocus == true")
+        expectation(for: focusPredicate, evaluatedWith: customField)
+        waitForExpectations(timeout: uiTimeout)
+
+        // Type directly without tapping the field to prove auto-focus worked
+        customField.typeText("400")
+        dismissKeyboardIfPresent(in: app)
+
+        let submitButton = app.buttons["quick.customSubmit"]
+        XCTAssertTrue(submitButton.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(submitButton, in: app)
+        submitButton.tap()
+
+        let confirmAlert = app.alerts["Confirm Action"]
+        XCTAssertTrue(confirmAlert.waitForExistence(timeout: uiTimeout))
+        confirmAlert.buttons["Deduct"].tap()
+
+        let todaySteps = app.staticTexts["quick.todaySteps"]
+        if !todaySteps.isHittable {
+            app.swipeDown()
+        }
+        XCTAssertTrue(todaySteps.waitForExistence(timeout: uiTimeout))
+        expectation(for: NSPredicate(format: "label == %@", "1,100"), evaluatedWith: todaySteps)
+        waitForExpectations(timeout: uiTimeout)
+    }
+
+    @MainActor
+    func testQuickActionAutoWalkLaunchesDirectlyToAutoWalkTab() {
+        let app = launchApp(extraArguments: ["--uitesting-quick-action=autowalk"])
+
+        let statusLabel = app.staticTexts["autowalk.statusLabel"]
+        XCTAssertTrue(statusLabel.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(statusLabel.label, "READY")
+
+        let startButton = app.buttons["autowalk.startButton"]
+        XCTAssertTrue(startButton.waitForExistence(timeout: uiTimeout))
+    }
 }

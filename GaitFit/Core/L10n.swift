@@ -142,6 +142,14 @@ nonisolated enum L10nKey: CaseIterable, Sendable {
     case errorEmptyTitle
     case errorHealthKitDenied
     case errorHealthKitSaveFailed
+
+    // Home Screen Quick Actions
+    case quickActionAddTitle
+    case quickActionAddSubtitle
+    case quickActionDeductTitle
+    case quickActionDeductSubtitle
+    case quickActionAutoWalkTitle
+    case quickActionAutoWalkSubtitle
 }
 
 nonisolated enum L10n {
@@ -1067,6 +1075,49 @@ nonisolated enum L10n {
                 zhHant: "無法將步數儲存至 Apple 健康。",
                 ja: "ヘルスケアへの歩数の保存に失敗しました。",
                 ko: "Apple 건강에 걸음 수를 저장하지 못했습니다."
+            )
+
+        case .quickActionAddTitle:
+            return Entry(
+                en: "Add Custom Steps",
+                zhHant: "新增自訂步數",
+                ja: "カスタム歩数を追加",
+                ko: "직접 걸음 추가"
+            )
+        case .quickActionAddSubtitle:
+            return Entry(
+                en: "Inject steps to Apple Health",
+                zhHant: "立即寫入步數至 Apple 健康",
+                ja: "Apple ヘルスケアに歩数を追加",
+                ko: "Apple 건강에 걸음 수 추가"
+            )
+        case .quickActionDeductTitle:
+            return Entry(
+                en: "Deduct Custom Steps",
+                zhHant: "扣除自訂步數",
+                ja: "カスタム歩数を差し引く",
+                ko: "직접 걸음 차감"
+            )
+        case .quickActionDeductSubtitle:
+            return Entry(
+                en: "Remove GaitFit-logged steps",
+                zhHant: "安全扣除本 App 紀錄的步數",
+                ja: "このアプリの記録から差し引く",
+                ko: "앱에서 기록한 걸음 수 차감"
+            )
+        case .quickActionAutoWalkTitle:
+            return Entry(
+                en: "Auto Walk",
+                zhHant: "自動步行",
+                ja: "オートウォーク",
+                ko: "자동 걷기"
+            )
+        case .quickActionAutoWalkSubtitle:
+            return Entry(
+                en: "Start gradual step simulation",
+                zhHant: "開始背景平滑步數模擬",
+                ja: "バックグラウンド歩行シミュレーション",
+                ko: "백그라운드 자동 걷기 시작"
             )
         }
     }

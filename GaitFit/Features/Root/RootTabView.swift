@@ -3,6 +3,7 @@ import SwiftUI
 struct RootTabView: View {
     @Environment(\.appLanguage) private var lang
     private var autoWalk = AutoWalkManager.shared
+    private var quickActionRouter = QuickActionRouter.shared
     @State private var selectedTab: Int
 
     init() {
@@ -33,8 +34,19 @@ struct RootTabView: View {
                 .tag(3)
         }
         .tint(AppTheme.accent)
+        .onAppear {
+            applyPendingQuickAction()
+        }
+        .onChange(of: quickActionRouter.pendingAction) { _, _ in
+            applyPendingQuickAction()
+        }
         .task {
             autoWalk.restoreSessionIfNeeded()
         }
+    }
+
+    private func applyPendingQuickAction() {
+        guard let action = quickActionRouter.consumePendingAction() else { return }
+        selectedTab = action.targetTabIndex
     }
 }

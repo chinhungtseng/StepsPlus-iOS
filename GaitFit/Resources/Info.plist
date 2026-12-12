@@ -4,6 +4,39 @@
 <dict>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
 	<true/>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>plus.circle.fill</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Inject steps to Apple Health</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Add Custom Steps</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.test.GaitFit.quickAdd</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>minus.circle.fill</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Remove GaitFit-logged steps</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Deduct Custom Steps</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.test.GaitFit.quickDeduct</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>figure.walk</string>
+			<key>UIApplicationShortcutItemSubtitle</key>
+			<string>Start gradual step simulation</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Auto Walk</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.test.GaitFit.autoWalk</string>
+		</dict>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

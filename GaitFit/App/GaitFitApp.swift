@@ -3,6 +3,8 @@ import UserNotifications
 
 @main
 struct GaitFitApp: App {
+    @UIApplicationDelegateAdaptor(GaitFitAppDelegate.self) private var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage(AppSettingsKey.isDarkMode) private var isDarkMode = false
     @AppStorage(AppSettingsKey.appLanguage) private var appLanguageCode = AppLanguage.defaultLanguage.rawValue
 
@@ -27,6 +29,17 @@ struct GaitFitApp: App {
                 .preferredColorScheme(isDarkMode ? .dark : .light)
                 .environment(\.appLanguage, activeLanguage)
                 .environment(\.locale, activeLanguage.locale)
+                .task {
+                    QuickActionRouter.syncShortcutItems(language: activeLanguage)
+                }
+                .onChange(of: appLanguageCode) { _, _ in
+                    QuickActionRouter.syncShortcutItems(language: activeLanguage)
+                }
+                .onChange(of: scenePhase) { _, newPhase in
+                    if newPhase == .background {
+                        QuickActionRouter.syncShortcutItems(language: activeLanguage)
+                    }
+                }
         }
     }
 
@@ -48,6 +61,15 @@ struct GaitFitApp: App {
             AutoWalkManager.clearSavedCheckpoint(in: defaults)
             WalkPresetStore.shared.resetForTesting()
             QuickPresetStore.shared.resetForTesting()
+            QuickActionRouter.shared.resetForTesting()
+
+            let quickActionPrefix = "--uitesting-quick-action="
+            if let rawArg = arguments.first(where: { $0.hasPrefix(quickActionPrefix) }) {
+                let value = String(rawArg.dropFirst(quickActionPrefix.count))
+                if let action = HomeQuickAction.from(testingArgument: value) {
+                    QuickActionRouter.shared.enqueue(action)
+                }
+            }
 
             let initialSteps: [Double] = arguments.contains("--uitesting-seed-steps") ? [1_500] : []
             var externalEntries: [TimestampedStepEntry] = []
