@@ -5,7 +5,7 @@ import OSLog
 import WidgetKit
 
 nonisolated enum QuickStepsWidgetSpec {
-    static let kind = "com.chinhungtseng.GaitFit.QuickStepsWidget"
+    static let kind = "com.test.GaitFit.QuickStepsWidget"
     static let allowedPresetAmounts: [Int] = [100, 1_000, 10_000]
     static let maxSafeDailySteps: Double = 500_000
     static let autoWalkDeepLink = URL(string: "gaitfit://autowalk")
@@ -60,7 +60,7 @@ nonisolated struct WidgetFeedbackState: Equatable, Sendable {
 
 nonisolated enum WidgetHealthKitHelper {
     private static let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.chinhungtseng.GaitFit.Widget",
+        subsystem: Bundle.main.bundleIdentifier ?? "com.test.GaitFit.Widget",
         category: "QuickStepsWidget"
     )
 
@@ -126,7 +126,7 @@ nonisolated enum WidgetHealthKitHelper {
                     continuation.resume(returning: .success(()))
                 } else {
                     let fallbackError = NSError(
-                        domain: Bundle.main.bundleIdentifier ?? "com.chinhungtseng.GaitFit.Widget",
+                        domain: Bundle.main.bundleIdentifier ?? "com.test.GaitFit.Widget",
                         code: 1,
                         userInfo: [NSLocalizedDescriptionKey: "Open GaitFit to allow Health"]
                     )

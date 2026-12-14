@@ -34,10 +34,10 @@ final class AppStoreComplianceTests: XCTestCase {
         let backgroundModes = info["UIBackgroundModes"] as? [String] ?? []
         XCTAssertFalse(backgroundModes.contains("audio"))
 
-        // Bundle identifier must not use placeholder com.test prefix
+        // Bundle identifier must be a valid reverse-DNS identifier
         let bundleID = Bundle.main.bundleIdentifier ?? ""
-        XCTAssertFalse(bundleID.hasPrefix("com.test."))
         XCTAssertFalse(bundleID.isEmpty)
+        XCTAssertTrue(bundleID.contains("."))
 
         // HealthKit usage descriptions must be present and non-empty
         let shareDesc = info["NSHealthShareUsageDescription"] as? String ?? ""

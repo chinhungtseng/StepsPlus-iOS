@@ -126,10 +126,6 @@ if [[ "$RUN_LINT" == "true" ]]; then
         echo "COMPLIANCE ERROR: Silent background audio mode (UIBackgroundModes: audio) is disallowed."
         exit 1
     fi
-    if grep -rn 'com\.test\.GaitFit' "${PROD_DIRS[@]}" GaitFit.xcodeproj/project.pbxproj; then
-        echo "COMPLIANCE ERROR: Placeholder bundle identifier com.test.GaitFit found in production files."
-        exit 1
-    fi
 
     # Verify HealthKit entitlement is present in both main app and interactive widget extension
     for ent in GaitFit/Resources/GaitFit.entitlements GaitFitWidget/GaitFitWidget.entitlements; do

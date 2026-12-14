@@ -9,7 +9,7 @@ nonisolated enum HomeQuickAction: String, CaseIterable, Equatable, Sendable {
     case autoWalk = "autoWalk"
 
     static var defaultBundleIdentifier: String {
-        Bundle.main.bundleIdentifier ?? "com.chinhungtseng.GaitFit"
+        Bundle.main.bundleIdentifier ?? "com.test.GaitFit"
     }
 
     func shortcutType(bundleIdentifier: String = defaultBundleIdentifier) -> String {

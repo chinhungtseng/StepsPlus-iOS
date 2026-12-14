@@ -83,7 +83,7 @@ private final class WalkLiveActivityController {
 final class AutoWalkManager {
     static let shared = AutoWalkManager()
     private static let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.chinhungtseng.GaitFit",
+        subsystem: Bundle.main.bundleIdentifier ?? "com.test.GaitFit",
         category: "AutoWalk"
     )
     private static let completionNotificationIdentifier = "gaitfit.autowalk.completion"
