@@ -51,8 +51,10 @@ final class AppLanguageTests: XCTestCase {
         XCTAssertEqual(AppLanguage.japanese.localizedWalkPresetName("Stroll"), "散歩")
         XCTAssertEqual(AppLanguage.korean.localizedWalkPresetName("Stroll"), "산책")
 
-        XCTAssertEqual(AppLanguage.japanese.localizedWalkPresetName("Pikmin"), "ピクミン")
-        XCTAssertEqual(AppLanguage.korean.localizedWalkPresetName("Pikmin"), "피크민")
+        XCTAssertEqual(AppLanguage.english.localizedWalkPresetName("Endurance"), "Endurance")
+        XCTAssertEqual(AppLanguage.traditionalChinese.localizedWalkPresetName("Endurance"), "耐力健走")
+        XCTAssertEqual(AppLanguage.japanese.localizedWalkPresetName("Endurance"), "持久ウォーク")
+        XCTAssertEqual(AppLanguage.korean.localizedWalkPresetName("Endurance"), "지구력 걷기")
 
         for language in AppLanguage.allCases {
             XCTAssertEqual(language.localizedWalkPresetName("Evening Walk"), "Evening Walk")

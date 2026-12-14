@@ -96,10 +96,36 @@ if [[ "$RUN_LINT" == "true" ]]; then
         exit 1
     fi
 
-    # Validate all plist and entitlements files
-    for plist in GaitFit/Resources/Info.plist GaitFit/Resources/GaitFit.entitlements GaitFitWidget/Info.plist GaitFitWidget/GaitFitWidget.entitlements; do
+    # Validate all plist, privacy manifest, and entitlements files
+    for plist in \
+        GaitFit/Resources/Info.plist \
+        GaitFit/Resources/GaitFit.entitlements \
+        GaitFit/Resources/PrivacyInfo.xcprivacy \
+        GaitFitWidget/Info.plist \
+        GaitFitWidget/GaitFitWidget.entitlements \
+        GaitFitWidget/PrivacyInfo.xcprivacy; do
+        if [[ ! -f "$plist" ]]; then
+            echo "COMPLIANCE ERROR: Missing required file $plist."
+            exit 1
+        fi
         plutil -lint "$plist" >/dev/null
     done
+
+    # Verify App Store compliance keys (Privacy Manifest UserDefaults reason, Export Compliance, no silent audio)
+    for manifest in GaitFit/Resources/PrivacyInfo.xcprivacy GaitFitWidget/PrivacyInfo.xcprivacy; do
+        if ! grep -q 'NSPrivacyAccessedAPICategoryUserDefaults' "$manifest"; then
+            echo "COMPLIANCE ERROR: Missing UserDefaults Required Reason API in $manifest."
+            exit 1
+        fi
+    done
+    if ! grep -q 'ITSAppUsesNonExemptEncryption' GaitFit/Resources/Info.plist; then
+        echo "COMPLIANCE ERROR: Missing ITSAppUsesNonExemptEncryption in GaitFit/Resources/Info.plist."
+        exit 1
+    fi
+    if grep -q '<string>audio</string>' GaitFit/Resources/Info.plist; then
+        echo "COMPLIANCE ERROR: Silent background audio mode (UIBackgroundModes: audio) is disallowed."
+        exit 1
+    fi
 
     # Verify HealthKit entitlement is present in both main app and interactive widget extension
     for ent in GaitFit/Resources/GaitFit.entitlements GaitFitWidget/GaitFitWidget.entitlements; do

@@ -67,12 +67,12 @@ nonisolated enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
             case .japanese: return "ジョギング"
             case .korean: return "조깅"
             }
-        case "Pikmin":
+        case "Endurance":
             switch self {
-            case .english: return "Pikmin"
-            case .traditionalChinese: return "皮克敏"
-            case .japanese: return "ピクミン"
-            case .korean: return "피크민"
+            case .english: return "Endurance"
+            case .traditionalChinese: return "耐力健走"
+            case .japanese: return "持久ウォーク"
+            case .korean: return "지구력 걷기"
             }
         default:
             return name

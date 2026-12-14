@@ -217,8 +217,14 @@ final class GaitFitUITests: XCTestCase {
         let app = launchApp()
         app.tabBars.buttons["Auto Walk"].tap()
 
-        // Verify Humanize Pace toggle lives in Auto Walk and defaults ON ("1")
+        // Verify Options starts collapsed, then expands to reveal Humanize Pace & Keep Screen Awake
+        let optionsToggle = app.buttons["autowalk.optionsToggle"]
+        XCTAssertTrue(optionsToggle.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(optionsToggle, in: app)
         let humanizeToggle = app.switches["autowalk.humanizeToggle"]
+        XCTAssertFalse(humanizeToggle.exists)
+
+        optionsToggle.tap()
         XCTAssertTrue(humanizeToggle.waitForExistence(timeout: uiTimeout))
         scrollToVisible(humanizeToggle, in: app)
         XCTAssertEqual(humanizeToggle.value as? String, "1")
@@ -226,6 +232,23 @@ final class GaitFitUITests: XCTestCase {
         XCTAssertEqual(humanizeToggle.value as? String, "0")
         humanizeToggle.switches.firstMatch.tap()
         XCTAssertEqual(humanizeToggle.value as? String, "1")
+
+        let keepAwakeToggle = app.switches["autowalk.keepAwakeToggle"]
+        XCTAssertTrue(keepAwakeToggle.waitForExistence(timeout: uiTimeout))
+        scrollToVisible(keepAwakeToggle, in: app)
+        XCTAssertEqual(keepAwakeToggle.value as? String, "1")
+        keepAwakeToggle.switches.firstMatch.tap()
+        XCTAssertEqual(keepAwakeToggle.value as? String, "0")
+        keepAwakeToggle.switches.firstMatch.tap()
+        XCTAssertEqual(keepAwakeToggle.value as? String, "1")
+
+        // Collapse Options again cleanly
+        if !optionsToggle.isHittable {
+            app.swipeDown()
+        }
+        optionsToggle.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: humanizeToggle)
+        waitForExpectations(timeout: uiTimeout)
 
         // Scroll back up to Presets header if needed, then add a custom preset ("Evening", 20m, 120 spm)
         let addButton = app.buttons["autowalk.presets.addButton"]
@@ -633,6 +656,27 @@ final class GaitFitUITests: XCTestCase {
             upAttempts += 1
         }
         expectation(for: NSPredicate(format: "label == %@", "1,400"), evaluatedWith: statsTotal)
+        waitForExpectations(timeout: uiTimeout)
+    }
+
+    @MainActor
+    func testPrivacyPolicySheetOpensFromSettingsAndDismissesCleanly() {
+        let app = launchApp()
+
+        app.tabBars.buttons["Settings"].tap()
+        let privacyRow = app.buttons["settings.privacyPolicyButton"]
+        scrollToVisible(privacyRow, in: app, maxSwipes: 6)
+        XCTAssertTrue(privacyRow.waitForExistence(timeout: uiTimeout))
+        privacyRow.tap()
+
+        let badgeTitle = app.staticTexts["privacyPolicy.badgeTitle"]
+        XCTAssertTrue(badgeTitle.waitForExistence(timeout: uiTimeout))
+
+        let doneButton = app.buttons["privacyPolicy.doneButton"]
+        XCTAssertTrue(doneButton.waitForExistence(timeout: uiTimeout))
+        doneButton.tap()
+
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: badgeTitle)
         waitForExpectations(timeout: uiTimeout)
     }
 }

@@ -59,7 +59,10 @@ nonisolated struct WidgetFeedbackState: Equatable, Sendable {
 }
 
 nonisolated enum WidgetHealthKitHelper {
-    private static let logger = Logger(subsystem: "com.test.GaitFit", category: "QuickStepsWidget")
+    private static let logger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "com.test.GaitFit.Widget",
+        category: "QuickStepsWidget"
+    )
 
     static func fetchTodayTotalSteps(now: Date = Date()) async -> Double? {
         guard HKHealthStore.isHealthDataAvailable(),
@@ -79,7 +82,7 @@ nonisolated enum WidgetHealthKitHelper {
                 options: .cumulativeSum
             ) { _, result, error in
                 if let error {
-                    logger.error("Widget step fetch failed: \(error.localizedDescription, privacy: .public)")
+                    logger.error("Widget step fetch failed: \(error.localizedDescription, privacy: .private)")
                     continuation.resume(returning: nil)
                     return
                 }
@@ -123,7 +126,7 @@ nonisolated enum WidgetHealthKitHelper {
                     continuation.resume(returning: .success(()))
                 } else {
                     let fallbackError = NSError(
-                        domain: "com.test.GaitFit.Widget",
+                        domain: Bundle.main.bundleIdentifier ?? "com.test.GaitFit.Widget",
                         code: 1,
                         userInfo: [NSLocalizedDescriptionKey: "Open GaitFit to allow Health"]
                     )
@@ -136,7 +139,7 @@ nonisolated enum WidgetHealthKitHelper {
         case .success:
             return (true, "+\(amount.formatted(.number))")
         case .failure(let error):
-            logger.error("Widget step save failed: \(error.localizedDescription, privacy: .public)")
+            logger.error("Widget step save failed: \(error.localizedDescription, privacy: .private)")
             return (false, "Open GaitFit to allow Health")
         }
     }

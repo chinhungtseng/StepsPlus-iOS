@@ -60,6 +60,12 @@ nonisolated enum L10nKey: CaseIterable, Sendable {
     case pace
     case humanizePace
     case humanizeSubtitle
+    case keepScreenAwake
+    case keepScreenAwakeSubtitle
+    case walkOptions
+    case walkOptionHumanizeShort
+    case walkOptionAwakeShort
+    case walkOptionsOff
     case estimatedTotal
     case startWalk
     case pause
@@ -135,6 +141,18 @@ nonisolated enum L10nKey: CaseIterable, Sendable {
     case about
     case appLabel
     case versionLabel
+    case privacyPolicy
+    case privacyPolicySubtitle
+    case privacyBadgeTitle
+    case privacyBadgeSubtitle
+    case privacySectionOnDeviceTitle
+    case privacySectionOnDeviceBody
+    case privacySectionHealthKitTitle
+    case privacySectionHealthKitBody
+    case privacySectionControlsTitle
+    case privacySectionControlsBody
+    case privacySectionNoTrackingTitle
+    case privacySectionNoTrackingBody
 
     // Validation & HealthKit
     case errorInvalidNumber
@@ -667,7 +685,7 @@ nonisolated enum L10n {
         let lang = language ?? AppLanguage.current()
         let n = max.formatted(.number)
         switch lang {
-        case .english: return "Step count cannot exceed the single-injection limit of \(n) steps."
+        case .english: return "Step count cannot exceed the single-entry limit of \(n) steps."
         case .traditionalChinese: return "步數不可超過單次寫入上限 \(n) 步。"
         case .japanese: return "1回の追加上限（\(n) 歩）を超えることはできません。"
         case .korean: return "1회 입력 상한(\(n) 걸음)을 초과할 수 없습니다."
@@ -678,7 +696,7 @@ nonisolated enum L10n {
         let n = overage.formatted(.number)
         switch language {
         case .english:
-            return "Daily Limit Reached!\nThis injection exceeds your maximum by \(n) steps."
+            return "Daily Limit Reached!\nThis entry exceeds your maximum by \(n) steps."
         case .traditionalChinese:
             return "已達每日步數上限！\n本次寫入將超出您的上限 \(n) 步。"
         case .japanese:
@@ -925,7 +943,7 @@ nonisolated enum L10n {
         case .confirmAction:
             return Entry(en: "Confirm Action", zhHant: "確認操作", ja: "操作の確認", ko: "작업 확인")
         case .singleInjectionLimit:
-            return Entry(en: "Single Injection Limit", zhHant: "單次寫入上限", ja: "1回の追加上限", ko: "1회 입력 상한")
+            return Entry(en: "Single Entry Limit", zhHant: "單次紀錄上限", ja: "1回の追加上限", ko: "1회 입력 상한")
         case .customAmountMaxHeader:
             return Entry(en: "Custom Amount Maximum", zhHant: "自訂步數上限", ja: "カスタム歩数の上限", ko: "직접 입력 상한")
         case .saveLimit:
@@ -947,10 +965,10 @@ nonisolated enum L10n {
             return Entry(en: "Auto Walk", zhHant: "自動步行", ja: "オートウォーク", ko: "자동 걷기")
         case .autoWalkSubtitle:
             return Entry(
-                en: "Gradual background step simulation",
-                zhHant: "在背景平滑模擬步行步數",
-                ja: "バックグラウンドで自然に歩数をシミュレーション",
-                ko: "백그라운드에서 자연스럽게 걸음 수 시뮬레이션"
+                en: "Timed manual walking step logger",
+                zhHant: "定時手動步行步數紀錄",
+                ja: "タイマー連動の手動ウォーキング記録",
+                ko: "타이머 기반 수동 걷기 걸음 수 기록"
             )
         case .statusReady:
             return Entry(en: "Ready", zhHant: "就緒", ja: "待機中", ko: "준비")
@@ -974,6 +992,48 @@ nonisolated enum L10n {
                 zhHant: "每批次 ±15% 自然波動",
                 ja: "バッチごとに ±15% の自然な揺らぎを追加",
                 ko: "배치마다 ±15% 자연스러운 변동 적용"
+            )
+        case .keepScreenAwake:
+            return Entry(
+                en: "Keep Screen Awake",
+                zhHant: "保持螢幕恆亮",
+                ja: "画面をスリープしない",
+                ko: "화면 켜짐 유지"
+            )
+        case .keepScreenAwakeSubtitle:
+            return Entry(
+                en: "Prevent display lock while timer runs",
+                zhHant: "計時器運行時避免螢幕自動鎖定",
+                ja: "タイマー実行中の自動ロックを防止",
+                ko: "타이머 실행 중 화면 자동 잠금 방지"
+            )
+        case .walkOptions:
+            return Entry(
+                en: "Options",
+                zhHant: "進階選項",
+                ja: "オプション",
+                ko: "옵션"
+            )
+        case .walkOptionHumanizeShort:
+            return Entry(
+                en: "Humanize",
+                zhHant: "擬真步頻",
+                ja: "ペース変動",
+                ko: "자연 보폭"
+            )
+        case .walkOptionAwakeShort:
+            return Entry(
+                en: "Awake",
+                zhHant: "螢幕恆亮",
+                ja: "スリープ防止",
+                ko: "화면 유지"
+            )
+        case .walkOptionsOff:
+            return Entry(
+                en: "Off",
+                zhHant: "關閉",
+                ja: "オフ",
+                ko: "꺼짐"
             )
         case .estimatedTotal:
             return Entry(en: "Estimated Total", zhHant: "預估總步數", ja: "予想合計歩数", ko: "예상 총 걸음 수")
@@ -1021,7 +1081,7 @@ nonisolated enum L10n {
         case .walkParametersHeader:
             return Entry(en: "Walk Parameters", zhHant: "步行參數", ja: "歩行パラメータ", ko: "걷기 설정값")
         case .failedInjectSteps:
-            return Entry(en: "Failed to inject steps.", zhHant: "寫入步數失敗。", ja: "歩数の追加に失敗しました。", ko: "걸음 수 추가에 실패했습니다.")
+            return Entry(en: "Failed to log steps.", zhHant: "紀錄步數失敗。", ja: "歩数の追加に失敗しました。", ko: "걸음 수 추가에 실패했습니다.")
         case .autoWalkCompleteTitle:
             return Entry(en: "Auto Walk Complete!", zhHant: "自動步行已完成！", ja: "オートウォーク完了！", ko: "자동 걷기 완료!")
 
@@ -1135,7 +1195,7 @@ nonisolated enum L10n {
             return Entry(en: "Daily Maximum", zhHant: "每日步數上限", ja: "1日の上限", ko: "일일 최대치")
         case .dailyMaximumSubtitle:
             return Entry(
-                en: "Block injections above your daily cap",
+                en: "Block entries above your daily cap",
                 zhHant: "超過每日上限時阻擋寫入",
                 ja: "1日の上限を超える追加をブロック",
                 ko: "일일 상한을 초과하는 입력 차단"
@@ -1166,16 +1226,16 @@ nonisolated enum L10n {
             return Entry(en: "Warning Threshold", zhHant: "提醒門檻", ja: "通知しきい値", ko: "알림 임계값")
         case .singleLimitSubtitle:
             return Entry(
-                en: "Maximum steps per Quick Inject or Shortcut (default 50,000)",
-                zhHant: "快速寫入與捷徑的單次最高步數（預設 50,000）",
+                en: "Maximum steps per Quick Log or Shortcut (default 50,000)",
+                zhHant: "快速紀錄與捷徑的單次最高步數（預設 50,000）",
                 ja: "クイック追加・ショートカットの1回あたりの上限（初期値 50,000）",
                 ko: "빠른 입력 및 단축어의 1회 최대 걸음 수 (기본값 50,000)"
             )
         case .customSingleCapHeader:
             return Entry(
-                en: "Custom Single-Injection Cap", zhHant: "自訂單次寫入上限", ja: "1回の追加上限をカスタム", ko: "1회 입력 상한 직접 설정")
+                en: "Custom Single-Entry Cap", zhHant: "自訂單次紀錄上限", ja: "1回の追加上限をカスタム", ko: "1회 입력 상한 직접 설정")
         case .saveInjectionLimit:
-            return Entry(en: "Save Injection Limit", zhHant: "儲存單次上限", ja: "上限を保存", ko: "상한 저장")
+            return Entry(en: "Save Entry Limit", zhHant: "儲存單次上限", ja: "上限を保存", ko: "상한 저장")
         case .lockScreenAndIsland:
             return Entry(
                 en: "Lock Screen & Dynamic Island",
@@ -1200,6 +1260,102 @@ nonisolated enum L10n {
             return Entry(en: "App", zhHant: "應用程式", ja: "アプリ", ko: "앱")
         case .versionLabel:
             return Entry(en: "Version", zhHant: "版本", ja: "バージョン", ko: "버전")
+        case .privacyPolicy:
+            return Entry(
+                en: "Privacy Policy",
+                zhHant: "隱私權政策",
+                ja: "プライバシーポリシー",
+                ko: "개인정보 처리방침"
+            )
+        case .privacyPolicySubtitle:
+            return Entry(
+                en: "100% on-device · Zero data collection",
+                zhHant: "100% 裝置本機運算 · 零資料收集",
+                ja: "100% デバイス内完結・データ収集なし",
+                ko: "100% 기기 내 처리 · 데이터 수집 없음"
+            )
+        case .privacyBadgeTitle:
+            return Entry(
+                en: "Your Health Data Stays on Your iPhone",
+                zhHant: "您的健康資料只保留在您的 iPhone 上",
+                ja: "ヘルスケアデータは iPhone 内にとどまります",
+                ko: "건강 데이터는 사용자의 iPhone에만 보관됩니다"
+            )
+        case .privacyBadgeSubtitle:
+            return Entry(
+                en: "GaitFit has no accounts, no cloud servers, no analytics, and zero third-party SDKs.",
+                zhHant: "GaitFit 不需要帳號、沒有雲端伺服器、不含分析追蹤，且完全不使用第三方 SDK。",
+                ja: "GaitFit にはアカウント、クラウドサーバー、解析ツール、サードパーティ製 SDK が一切ありません。",
+                ko: "GaitFit은 계정, 클라우드 서버, 분석 도구 및 서드파티 SDK를 전혀 사용하지 않습니다."
+            )
+        case .privacySectionOnDeviceTitle:
+            return Entry(
+                en: "100% On-Device Processing",
+                zhHant: "100% 裝置本機處理",
+                ja: "完全なデバイス内処理",
+                ko: "100% 기기 내 처리"
+            )
+        case .privacySectionOnDeviceBody:
+            return Entry(
+                en: "All step entries, presets, preferences, and charts stay locally on your device. "
+                    + "GaitFit makes zero network requests.",
+                zhHant: "所有步數紀錄、預設值、偏好設定與統計圖表皆僅在您的裝置本機計算與儲存。GaitFit 不會發送任何網路連線請求。",
+                ja: "すべての歩数記録、プリセット、設定、グラフはデバイス内でのみ処理・保存されます。ネットワーク通信は一切行いません。",
+                ko: "모든 걸음 수 기록, 프리셋, 설정 및 차트는 기기 내에서만 계산되고 저장됩니다. 네트워크 요청을 전혀 수행하지 않습니다."
+            )
+        case .privacySectionHealthKitTitle:
+            return Entry(
+                en: "Apple Health (HealthKit) Usage",
+                zhHant: "Apple 健康（HealthKit）資料使用方式",
+                ja: "Apple ヘルスケア（HealthKit）の利用",
+                ko: "Apple 건강(HealthKit) 사용 안내"
+            )
+        case .privacySectionHealthKitBody:
+            return Entry(
+                en: "GaitFit requests Step Count access strictly to display statistics, enforce safety limits, "
+                    + "and save entries you initiate. HealthKit data is never shared, sold, or used for ads.",
+                zhHant: "GaitFit 僅在您明確操作時存取步數讀寫權限，用於顯示活動統計、套用每日安全上限，以及儲存您主動建立的步數紀錄。"
+                    + "健康資料絕不會與第三方共享、販售，或用於廣告行銷。",
+                ja: "GaitFit は、アクティビティ統計の表示、上限セーフガードの適用、およびユーザーが実行した歩数記録の保存のみを目的として"
+                    + "歩数権限を使用します。ヘルスケアデータを第三者と共有・販売・広告利用することは一切ありません。",
+                ko: "GaitFit은 활동 통계 표시, 안전 상한 적용 및 사용자가 요청한 걸음 수 저장을 위해서만 걸음 수 권한을 사용합니다. "
+                    + "HealthKit 데이터는 제3자 공유, 판매 또는 광고에 절대 사용되지 않습니다."
+            )
+        case .privacySectionControlsTitle:
+            return Entry(
+                en: "Your Data Controls",
+                zhHant: "您的資料控制權",
+                ja: "データの管理と削除",
+                ko: "데이터 제어 및 삭제"
+            )
+        case .privacySectionControlsBody:
+            return Entry(
+                en: "Delete GaitFit-created steps for any day or range in Settings > Erase GaitFit Steps "
+                    + "without affecting iPhone or Apple Watch records, or revoke access in iOS Settings > Health.",
+                zhHant: "您可隨時在「設定 > 清除 GaitFit 步數」中刪除由 GaitFit 建立的步數紀錄，完全不會影響 iPhone 或 Apple Watch 的步數；"
+                    + "亦可隨時至 iOS「設定 > 健康」撤銷授權。",
+                ja: "「設定 > GaitFit の歩数を消去」から iPhone や Apple Watch に影響せず削除でき、"
+                    + "iOS の「設定 > ヘルスケア」からいつでも権限を取り消せます。",
+                ko: "「설정 > GaitFit 걸음 수 지우기」에서 iPhone 또는 Apple Watch 기록에 영향 없이 삭제할 수 있으며, "
+                    + "iOS 설정 > 건강에서 언제든지 권한을 철회할 수 있습니다."
+            )
+        case .privacySectionNoTrackingTitle:
+            return Entry(
+                en: "No Tracking or Advertising",
+                zhHant: "零追蹤與無廣告",
+                ja: "トラッキング・広告なし",
+                ko: "추적 및 광고 없음"
+            )
+        case .privacySectionNoTrackingBody:
+            return Entry(
+                en: "GaitFit never tracks you across apps or websites, uses no advertising identifiers (IDFA), "
+                    + "and stores preferences solely in local app storage (UserDefaults).",
+                zhHant: "GaitFit 不會跨 App 或網站追蹤您的行為、不使用廣告識別碼（IDFA），僅將偏好設定儲存在本機儲存空間（UserDefaults）。",
+                ja: "GaitFit はアプリや Web サイト間のトラッキングを行わず、広告識別子（IDFA）も使用しません。"
+                    + "設定値はローカルストレージ（UserDefaults）にのみ保存されます。",
+                ko: "GaitFit은 앱 또는 웹사이트 간 추적을 수행하지 않으며 광고 식별자(IDFA)를 사용하지 않습니다. "
+                    + "환경설정은 로컬 앱 저장소(UserDefaults)에만 저장됩니다."
+            )
 
         case .errorInvalidNumber:
             return Entry(
@@ -1252,10 +1408,10 @@ nonisolated enum L10n {
             )
         case .quickActionAutoWalkSubtitle:
             return Entry(
-                en: "Start gradual step simulation",
-                zhHant: "開始背景平滑步數模擬",
-                ja: "バックグラウンド歩行シミュレーション",
-                ko: "백그라운드 자동 걷기 시작"
+                en: "Start timed walking step logger",
+                zhHant: "開始定時步行步數紀錄",
+                ja: "タイマー歩行記録を開始",
+                ko: "타이머 걷기 기록 시작"
             )
         case .quickWhenNow:
             return Entry(

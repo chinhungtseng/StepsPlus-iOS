@@ -3,10 +3,18 @@ import Observation
 import UIKit
 
 nonisolated enum HomeQuickAction: String, CaseIterable, Equatable, Sendable {
-    case add100 = "com.test.GaitFit.quickAdd100"
-    case add1000 = "com.test.GaitFit.quickAdd1000"
-    case add10000 = "com.test.GaitFit.quickAdd10000"
-    case autoWalk = "com.test.GaitFit.autoWalk"
+    case add100 = "quickAdd100"
+    case add1000 = "quickAdd1000"
+    case add10000 = "quickAdd10000"
+    case autoWalk = "autoWalk"
+
+    static var defaultBundleIdentifier: String {
+        Bundle.main.bundleIdentifier ?? "com.test.GaitFit"
+    }
+
+    func shortcutType(bundleIdentifier: String = defaultBundleIdentifier) -> String {
+        "\(bundleIdentifier).\(rawValue)"
+    }
 
     var stepAmount: Int? {
         switch self {
@@ -57,8 +65,14 @@ nonisolated enum HomeQuickAction: String, CaseIterable, Equatable, Sendable {
     }
 
     /// Strict allowlist parser — ignores unknown or untrusted shortcut identifiers.
-    static func from(shortcutType: String) -> HomeQuickAction? {
-        HomeQuickAction(rawValue: shortcutType)
+    static func from(
+        shortcutType: String,
+        bundleIdentifier: String = defaultBundleIdentifier
+    ) -> HomeQuickAction? {
+        let prefix = "\(bundleIdentifier)."
+        guard shortcutType.hasPrefix(prefix) else { return nil }
+        let suffix = String(shortcutType.dropFirst(prefix.count))
+        return HomeQuickAction(rawValue: suffix)
     }
 
     /// Strict allowlist parser for widget deep links (`gaitfit://autowalk`).
@@ -134,10 +148,13 @@ final class QuickActionRouter {
         return action
     }
 
-    static func makeShortcutItems(language: AppLanguage) -> [UIApplicationShortcutItem] {
+    static func makeShortcutItems(
+        language: AppLanguage,
+        bundleIdentifier: String = HomeQuickAction.defaultBundleIdentifier
+    ) -> [UIApplicationShortcutItem] {
         HomeQuickAction.allCases.map { action in
             UIApplicationShortcutItem(
-                type: action.rawValue,
+                type: action.shortcutType(bundleIdentifier: bundleIdentifier),
                 localizedTitle: action.title(language: language),
                 localizedSubtitle: action.subtitle(language: language),
                 icon: UIApplicationShortcutIcon(systemImageName: action.symbolName),

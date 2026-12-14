@@ -18,6 +18,7 @@ struct SettingsView: View {
 
     @State private var activeLimitSheet: LimitSheetKind?
     @State private var showEraseStepsSheet = false
+    @State private var showPrivacyPolicySheet = false
     @State private var showToast = false
     @State private var toastMessage = ""
     @State private var toastDismissTask: Task<Void, Never>?
@@ -319,6 +320,31 @@ struct SettingsView: View {
                                     .foregroundStyle(AppTheme.mutedInk)
                                     .accessibilityIdentifier("settings.versionValue")
                             }
+
+                            Divider().overlay(AppTheme.hairline)
+
+                            Button {
+                                showPrivacyPolicySheet = true
+                            } label: {
+                                HStack(spacing: 10) {
+                                    IconBadge(systemName: "lock.shield.fill", tint: AppTheme.accent, size: 30)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(lang.str(.privacyPolicy))
+                                            .font(.system(size: 15, weight: .medium))
+                                            .foregroundStyle(AppTheme.ink)
+                                        Text(lang.str(.privacyPolicySubtitle))
+                                            .font(.system(size: 11.5))
+                                            .foregroundStyle(AppTheme.mutedInk)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(AppTheme.mutedInk.opacity(0.7))
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("settings.privacyPolicyButton")
                         }
                         .fancyCard(cornerRadius: 20, padding: 16)
                     }
@@ -340,6 +366,11 @@ struct SettingsView: View {
             }
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $showPrivacyPolicySheet) {
+            PrivacyPolicySheet()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
         }
         .sheet(item: $activeLimitSheet) { kind in
             switch kind {

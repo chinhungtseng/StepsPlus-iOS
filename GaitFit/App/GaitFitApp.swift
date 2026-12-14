@@ -36,8 +36,13 @@ struct GaitFitApp: App {
                     QuickActionRouter.syncShortcutItems(language: activeLanguage)
                 }
                 .onChange(of: scenePhase) { _, newPhase in
-                    if newPhase == .background {
+                    switch newPhase {
+                    case .active:
+                        AutoWalkManager.shared.handleSceneDidBecomeActive()
+                    case .background:
                         QuickActionRouter.syncShortcutItems(language: activeLanguage)
+                    default:
+                        break
                     }
                 }
         }
@@ -54,6 +59,7 @@ struct GaitFitApp: App {
             defaults.removeObject(forKey: AppSettingsKey.enableThresholdAlert)
             defaults.removeObject(forKey: AppSettingsKey.thresholdPercentage)
             defaults.removeObject(forKey: AppSettingsKey.humanizeData)
+            defaults.removeObject(forKey: AppSettingsKey.keepScreenAwake)
             defaults.removeObject(forKey: AppSettingsKey.enableLiveActivity)
             defaults.removeObject(forKey: AppSettingsKey.liveActivityInterval)
             defaults.removeObject(forKey: AppSettingsKey.walkPresets)

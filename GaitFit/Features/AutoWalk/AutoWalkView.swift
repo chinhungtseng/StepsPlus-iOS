@@ -5,6 +5,7 @@ struct AutoWalkView: View {
     @Bindable private var manager = AutoWalkManager.shared
     @Bindable private var presetStore = WalkPresetStore.shared
     @AppStorage(AppSettingsKey.humanizeData) private var humanizeData = true
+    @AppStorage(AppSettingsKey.keepScreenAwake) private var keepScreenAwake = true
 
     @State private var showStopConfirmation = false
     @State private var showToast = false
@@ -12,6 +13,7 @@ struct AutoWalkView: View {
     @State private var toastDismissTask: Task<Void, Never>?
     @State private var tapHapticCount = 0
     @State private var isEditingPresets = false
+    @State private var isOptionsExpanded = false
     @State private var showAddPresetSheet = false
     @State private var presetBeingEdited: WalkPreset?
     @FocusState private var focusedField: ConfigField?
@@ -24,6 +26,17 @@ struct AutoWalkView: View {
     private var ambientTint: Color {
         if !manager.isRunning { return AppTheme.accent }
         return manager.isPaused ? AppTheme.warning : AppTheme.accent
+    }
+
+    private var optionsSummary: String {
+        var active: [String] = []
+        if humanizeData {
+            active.append(lang.str(.walkOptionHumanizeShort))
+        }
+        if keepScreenAwake {
+            active.append(lang.str(.walkOptionAwakeShort))
+        }
+        return active.isEmpty ? lang.str(.walkOptionsOff) : active.joined(separator: " · ")
     }
 
     var body: some View {
@@ -72,6 +85,9 @@ struct AutoWalkView: View {
             if running {
                 isEditingPresets = false
             }
+        }
+        .onChange(of: keepScreenAwake) { _, _ in
+            manager.refreshIdleTimer()
         }
         .sheet(isPresented: $showAddPresetSheet) {
             WalkPresetEditorSheet(
@@ -437,22 +453,94 @@ struct AutoWalkView: View {
 
                 Divider().overlay(AppTheme.hairline)
 
-                Toggle(isOn: $humanizeData) {
-                    HStack(spacing: 10) {
-                        IconBadge(systemName: "waveform.path.ecg", tint: AppTheme.accentSecondary, size: 30)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(lang.str(.humanizePace))
-                                .font(.system(size: 15, weight: .medium))
-                                .foregroundStyle(AppTheme.ink)
-                            Text(lang.str(.humanizeSubtitle))
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(AppTheme.mutedInk)
-                        }
+                Button {
+                    tapHapticCount += 1
+                    focusedField = nil
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                        isOptionsExpanded.toggle()
                     }
+                } label: {
+                    HStack(spacing: 10) {
+                        IconBadge(
+                            systemName: "slider.horizontal.3",
+                            tint: isOptionsExpanded ? AppTheme.accent : AppTheme.mutedInk,
+                            size: 30
+                        )
+                        Text(lang.str(.walkOptions))
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(AppTheme.ink)
+                        Spacer()
+                        HStack(spacing: 6) {
+                            Text(optionsSummary)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(
+                                    (humanizeData || keepScreenAwake) ? AppTheme.accent : AppTheme.mutedInk
+                                )
+                                .lineLimit(1)
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(AppTheme.mutedInk)
+                                .rotationEffect(.degrees(isOptionsExpanded ? 180 : 0))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule()
+                                .fill(AppTheme.subtleFill)
+                        )
+                    }
+                    .contentShape(Rectangle())
                 }
-                .tint(AppTheme.accent)
+                .buttonStyle(.plain)
                 .padding(.vertical, 8)
-                .accessibilityIdentifier("autowalk.humanizeToggle")
+                .accessibilityIdentifier("autowalk.optionsToggle")
+
+                if isOptionsExpanded {
+                    VStack(spacing: 0) {
+                        Divider().overlay(AppTheme.hairline)
+
+                        Toggle(isOn: $humanizeData) {
+                            HStack(spacing: 10) {
+                                IconBadge(
+                                    systemName: "waveform.path.ecg",
+                                    tint: AppTheme.accentSecondary,
+                                    size: 30
+                                )
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(lang.str(.humanizePace))
+                                        .font(.system(size: 15, weight: .medium))
+                                        .foregroundStyle(AppTheme.ink)
+                                    Text(lang.str(.humanizeSubtitle))
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(AppTheme.mutedInk)
+                                }
+                            }
+                        }
+                        .tint(AppTheme.accent)
+                        .padding(.vertical, 8)
+                        .accessibilityIdentifier("autowalk.humanizeToggle")
+
+                        Divider().overlay(AppTheme.hairline)
+
+                        Toggle(isOn: $keepScreenAwake) {
+                            HStack(spacing: 10) {
+                                IconBadge(systemName: "sun.max.fill", tint: AppTheme.warning, size: 30)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(lang.str(.keepScreenAwake))
+                                        .font(.system(size: 15, weight: .medium))
+                                        .foregroundStyle(AppTheme.ink)
+                                    Text(lang.str(.keepScreenAwakeSubtitle))
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(AppTheme.mutedInk)
+                                }
+                            }
+                        }
+                        .tint(AppTheme.accent)
+                        .padding(.vertical, 8)
+                        .accessibilityIdentifier("autowalk.keepAwakeToggle")
+                    }
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+                }
 
                 Divider().overlay(AppTheme.hairline)
 

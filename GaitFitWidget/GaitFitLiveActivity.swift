@@ -120,7 +120,7 @@ private struct LockScreenWalkBanner: View {
                     Spacer()
 
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("INJECTED")
+                        Text("LOGGED")
                             .font(.system(size: 9.5, weight: .bold))
                             .tracking(1.0)
                             .foregroundStyle(secondaryInk)
@@ -134,6 +134,7 @@ private struct LockScreenWalkBanner: View {
                                 .monospacedDigit()
                                 .foregroundStyle(secondaryInk)
                         }
+                        .privacySensitive()
                     }
 
                     ZStack {
@@ -220,6 +221,7 @@ struct GaitFitLiveActivity: Widget {
                             .font(.system(size: 22, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .foregroundStyle(accent)
+                            .privacySensitive()
                     }
                     .padding(.trailing, 4)
                 }
@@ -262,6 +264,7 @@ struct GaitFitLiveActivity: Widget {
                     .font(.system(size: 12, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(accent)
+                    .privacySensitive()
                     .padding(.trailing, 2)
             } minimal: {
                 ZStack {

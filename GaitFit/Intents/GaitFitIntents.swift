@@ -2,12 +2,12 @@ import AppIntents
 import HealthKit
 
 struct QuickInjectIntent: AppIntent {
-    static let title: LocalizedStringResource = "Inject Custom Steps"
-    static let description = IntentDescription("Asks for a step count and confirms before injecting.")
+    static let title: LocalizedStringResource = "Log Custom Steps"
+    static let description = IntentDescription("Asks for a step count and confirms before logging to Apple Health.")
 
     @Parameter(
         title: "Step Count",
-        description: "How many steps to inject?",
+        description: "How many steps to log?",
         requestValueDialog: "How many steps would you like to add?"
     )
     var stepCount: Int
@@ -41,7 +41,7 @@ struct QuickInjectIntent: AppIntent {
         } else {
             let reason =
                 result.message
-                ?? "Injection failed. Ensure phone is unlocked and Health permissions are granted."
+                ?? "Unable to save steps. Ensure iPhone is unlocked and Health permissions are granted."
             return .result(dialog: "\(reason)")
         }
     }
@@ -52,9 +52,9 @@ struct GaitFitShortcutsProvider: AppShortcutsProvider {
         AppShortcut(
             intent: QuickInjectIntent(),
             phrases: [
-                "Inject steps in \(.applicationName)"
+                "Log steps in \(.applicationName)"
             ],
-            shortTitle: "Custom Inject",
+            shortTitle: "Log Steps",
             systemImageName: "figure.walk.circle.fill"
         )
     }
