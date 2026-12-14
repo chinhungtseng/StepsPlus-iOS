@@ -5,14 +5,24 @@ import XCTest
 
 final class QuickActionTests: XCTestCase {
     func testShortcutTypeAllowlistParsesKnownAndRejectsUnknown() {
-        XCTAssertEqual(HomeQuickAction.from(shortcutType: "com.test.GaitFit.quickAdd100"), .add100)
-        XCTAssertEqual(HomeQuickAction.from(shortcutType: "com.test.GaitFit.quickAdd1000"), .add1000)
-        XCTAssertEqual(HomeQuickAction.from(shortcutType: "com.test.GaitFit.quickAdd10000"), .add10000)
-        XCTAssertEqual(HomeQuickAction.from(shortcutType: "com.test.GaitFit.autoWalk"), .autoWalk)
+        let bundleID = HomeQuickAction.defaultBundleIdentifier
+        XCTAssertEqual(HomeQuickAction.from(shortcutType: "\(bundleID).quickAdd100"), .add100)
+        XCTAssertEqual(HomeQuickAction.from(shortcutType: "\(bundleID).quickAdd1000"), .add1000)
+        XCTAssertEqual(HomeQuickAction.from(shortcutType: "\(bundleID).quickAdd10000"), .add10000)
+        XCTAssertEqual(HomeQuickAction.from(shortcutType: "\(bundleID).autoWalk"), .autoWalk)
+
+        // Custom bundle identifier scoping works and rejects mismatched prefixes
+        XCTAssertEqual(
+            HomeQuickAction.from(shortcutType: "com.example.App.quickAdd100", bundleIdentifier: "com.example.App"),
+            .add100
+        )
+        XCTAssertNil(
+            HomeQuickAction.from(shortcutType: "com.other.App.quickAdd100", bundleIdentifier: "com.example.App")
+        )
 
         // Removed/unknown shortcut IDs must be rejected
-        XCTAssertNil(HomeQuickAction.from(shortcutType: "com.test.GaitFit.quickDeduct"))
-        XCTAssertNil(HomeQuickAction.from(shortcutType: "com.test.GaitFit.quickAdd"))
+        XCTAssertNil(HomeQuickAction.from(shortcutType: "\(bundleID).quickDeduct"))
+        XCTAssertNil(HomeQuickAction.from(shortcutType: "\(bundleID).quickAdd"))
         XCTAssertNil(HomeQuickAction.from(shortcutType: ""))
         XCTAssertNil(HomeQuickAction.from(shortcutType: "com.evil.inject"))
     }
@@ -53,7 +63,7 @@ final class QuickActionTests: XCTestCase {
         let router = QuickActionRouter()
 
         let add1000Item = UIApplicationShortcutItem(
-            type: HomeQuickAction.add1000.rawValue,
+            type: HomeQuickAction.add1000.shortcutType(),
             localizedTitle: "Add 1,000 Steps"
         )
         XCTAssertTrue(router.handle(shortcutItem: add1000Item))
@@ -71,7 +81,7 @@ final class QuickActionTests: XCTestCase {
     func testRouterRejectsUnknownShortcutAndURLWithoutMutatingState() throws {
         let router = QuickActionRouter()
         let invalidItem = UIApplicationShortcutItem(
-            type: "com.test.GaitFit.quickDeduct",
+            type: "\(HomeQuickAction.defaultBundleIdentifier).quickDeduct",
             localizedTitle: "Deduct"
         )
         XCTAssertFalse(router.handle(shortcutItem: invalidItem))
@@ -90,10 +100,10 @@ final class QuickActionTests: XCTestCase {
             XCTAssertEqual(
                 items.map(\.type),
                 [
-                    HomeQuickAction.add100.rawValue,
-                    HomeQuickAction.add1000.rawValue,
-                    HomeQuickAction.add10000.rawValue,
-                    HomeQuickAction.autoWalk.rawValue,
+                    HomeQuickAction.add100.shortcutType(),
+                    HomeQuickAction.add1000.shortcutType(),
+                    HomeQuickAction.add10000.shortcutType(),
+                    HomeQuickAction.autoWalk.shortcutType(),
                 ]
             )
 

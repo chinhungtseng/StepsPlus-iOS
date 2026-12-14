@@ -9,6 +9,7 @@ nonisolated enum AppSettingsKey {
     static let enableThresholdAlert = "enableThresholdAlert"
     static let thresholdPercentage = "thresholdPercentage"
     static let humanizeData = "humanizeData"
+    static let keepScreenAwake = "keepScreenAwake"
     static let enableLiveActivity = "enableLiveActivity"
     static let liveActivityInterval = "liveActivityInterval"
     static let walkPresets = "walkPresets"
@@ -75,6 +76,7 @@ nonisolated struct AppSettingsReader: Sendable {
     let enableThresholdAlert: Bool
     let thresholdPercentage: Int
     let humanizeData: Bool
+    let keepScreenAwake: Bool
     let enableLiveActivity: Bool
     let liveActivityInterval: Int
 
@@ -94,6 +96,7 @@ nonisolated struct AppSettingsReader: Sendable {
             (defaults.object(forKey: AppSettingsKey.thresholdPercentage) as? Int)
             ?? AppSettingsBounds.defaultThresholdPercentage
         let humanizeData = (defaults.object(forKey: AppSettingsKey.humanizeData) as? Bool) ?? true
+        let keepScreenAwake = (defaults.object(forKey: AppSettingsKey.keepScreenAwake) as? Bool) ?? true
         let enableLiveActivity =
             (defaults.object(forKey: AppSettingsKey.enableLiveActivity) as? Bool) ?? true
         let rawInterval =
@@ -112,6 +115,7 @@ nonisolated struct AppSettingsReader: Sendable {
                 max(AppSettingsBounds.thresholdPercentageRange.lowerBound, rawThreshold)
             ),
             humanizeData: humanizeData,
+            keepScreenAwake: keepScreenAwake,
             enableLiveActivity: enableLiveActivity,
             liveActivityInterval: min(
                 AppSettingsBounds.liveActivityIntervalRange.upperBound,

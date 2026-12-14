@@ -95,7 +95,7 @@ final class WalkPresetStore {
         ),
         WalkPreset(
             id: UUID(uuidString: "A1000001-0000-4000-8000-000000000004") ?? UUID(),
-            name: "Pikmin",
+            name: "Endurance",
             icon: "leaf.fill",
             minutes: 60,
             pace: 110

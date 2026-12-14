@@ -34,7 +34,7 @@ final class AutoWalkManagerTests: XCTestCase {
                 defaults: defaults,
                 nowProvider: { clock.now },
                 varianceProvider: { variance },
-                audioEnabled: false,
+                idleTimerControlEnabled: false,
                 liveActivityEnabled: false,
                 notificationsEnabled: false,
                 scheduleTimersAutomatically: false
@@ -167,5 +167,31 @@ final class AutoWalkManagerTests: XCTestCase {
         XCTAssertEqual(manager.formattedTime(.nan), "00:00")
         XCTAssertEqual(manager.formattedTime(.infinity), "00:00")
         XCTAssertEqual(manager.formattedTime(125), "02:05")
+    }
+
+    @MainActor
+    func testSceneDidBecomeActiveCatchesUpElapsedWallClockTime() {
+        let fixture = makeFixture()
+        defer { fixture.defaults.removePersistentDomain(forName: fixture.suiteName) }
+
+        let manager = fixture.makeManager()
+        manager.minutesString = "1"
+        manager.stepsPerMinuteString = "120"
+        manager.startWalk()
+
+        // Simulate app being backgrounded for 30s without intermediate timer ticks
+        fixture.clock.now = fixture.clock.now.addingTimeInterval(30)
+        manager.handleSceneDidBecomeActive()
+
+        XCTAssertTrue(manager.isRunning)
+        XCTAssertEqual(manager.timeRemaining, 30, accuracy: 0.01)
+        XCTAssertEqual(fixture.store.savedBatches.reduce(0, +), 60, accuracy: 0.01)
+
+        // Simulate remaining 30s passing before foreground return
+        fixture.clock.now = fixture.clock.now.addingTimeInterval(30)
+        manager.handleSceneDidBecomeActive()
+
+        XCTAssertFalse(manager.isRunning)
+        XCTAssertEqual(fixture.store.savedBatches.reduce(0, +), 120, accuracy: 0.01)
     }
 }

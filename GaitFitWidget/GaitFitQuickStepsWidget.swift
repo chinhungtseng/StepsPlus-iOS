@@ -154,6 +154,7 @@ private struct QuickStepsWidgetView: View {
                                 .monospacedDigit()
                                 .contentTransition(.numericText())
                                 .foregroundStyle(primaryInk)
+                                .privacySensitive()
                             Text("steps")
                                 .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(mutedInk)
@@ -239,6 +240,7 @@ private struct QuickStepsWidgetView: View {
                         .foregroundStyle(primaryInk)
                         .minimumScaleFactor(0.75)
                         .lineLimit(1)
+                        .privacySensitive()
                 }
                 Spacer(minLength: 2)
                 if let feedback = entry.feedback {

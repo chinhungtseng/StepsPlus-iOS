@@ -539,8 +539,8 @@
 				INFOPLIST_FILE = GaitFit/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = GaitFit;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "GaitFit reads your daily step totals to display statistics and enforce your configured daily step limit.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GaitFit writes simulated walking step counts to Apple Health at your request.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "GaitFit reads your daily step totals to display activity statistics and enforce your configured daily step limit.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GaitFit logs your manual and timed walking step entries to Apple Health at your request.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -552,7 +552,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 2.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.test.GaitFit;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinhungtseng.GaitFit;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -560,7 +560,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -578,8 +578,8 @@
 				INFOPLIST_FILE = GaitFit/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = GaitFit;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "GaitFit reads your daily step totals to display statistics and enforce your configured daily step limit.";
-				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GaitFit writes simulated walking step counts to Apple Health at your request.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "GaitFit reads your daily step totals to display activity statistics and enforce your configured daily step limit.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "GaitFit logs your manual and timed walking step entries to Apple Health at your request.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -591,7 +591,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 2.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.test.GaitFit;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinhungtseng.GaitFit;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -599,7 +599,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -622,7 +622,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 2.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.test.GaitFit.Widget;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinhungtseng.GaitFit.Widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -630,7 +630,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -653,7 +653,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 2.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.test.GaitFit.Widget;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinhungtseng.GaitFit.Widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -661,7 +661,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -674,12 +674,12 @@
 				DEVELOPMENT_TEAM = 63Z7P96833;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 2.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.test.GaitFit.Tests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinhungtseng.GaitFit.Tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GaitFit.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GaitFit";
 			};
 			name = Debug;
@@ -693,12 +693,12 @@
 				DEVELOPMENT_TEAM = 63Z7P96833;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 2.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.test.GaitFit.Tests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinhungtseng.GaitFit.Tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/GaitFit.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GaitFit";
 			};
 			name = Release;
@@ -711,12 +711,12 @@
 				DEVELOPMENT_TEAM = 63Z7P96833;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 2.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.test.GaitFit.UITests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinhungtseng.GaitFit.UITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				TEST_TARGET_NAME = GaitFit;
 			};
 			name = Debug;
@@ -729,12 +729,12 @@
 				DEVELOPMENT_TEAM = 63Z7P96833;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 2.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.test.GaitFit.UITests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.chinhungtseng.GaitFit.UITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = 1;
 				TEST_TARGET_NAME = GaitFit;
 			};
 			name = Release;

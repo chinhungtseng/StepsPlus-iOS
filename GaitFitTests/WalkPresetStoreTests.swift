@@ -16,7 +16,7 @@ final class WalkPresetStoreTests: XCTestCase {
         defer { ctx.defaults.removePersistentDomain(forName: ctx.suiteName) }
 
         let store = WalkPresetStore(defaults: ctx.defaults)
-        XCTAssertEqual(store.presets.map(\.name), ["Stroll", "Brisk", "Jog", "Pikmin"])
+        XCTAssertEqual(store.presets.map(\.name), ["Stroll", "Brisk", "Jog", "Endurance"])
     }
 
     @MainActor

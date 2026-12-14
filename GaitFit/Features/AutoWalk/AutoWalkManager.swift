@@ -2,6 +2,7 @@ import ActivityKit
 import Foundation
 import OSLog
 import Observation
+import UIKit
 import UserNotifications
 
 @MainActor
@@ -81,7 +82,11 @@ private final class WalkLiveActivityController {
 @Observable
 final class AutoWalkManager {
     static let shared = AutoWalkManager()
-    private static let logger = Logger(subsystem: "com.test.GaitFit", category: "AutoWalk")
+    private static let logger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "com.chinhungtseng.GaitFit",
+        category: "AutoWalk"
+    )
+    private static let completionNotificationIdentifier = "gaitfit.autowalk.completion"
 
     var minutesString: String = "30"
     var stepsPerMinuteString: String = "100"
@@ -102,7 +107,7 @@ final class AutoWalkManager {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let nowProvider: () -> Date
     @ObservationIgnored private let varianceProvider: () -> Double
-    @ObservationIgnored private var audioEnabled: Bool
+    @ObservationIgnored private var idleTimerControlEnabled: Bool
     @ObservationIgnored private var liveActivityEnabled: Bool
     @ObservationIgnored private var notificationsEnabled: Bool
     @ObservationIgnored private var scheduleTimersAutomatically: Bool
@@ -134,7 +139,7 @@ final class AutoWalkManager {
         defaults: UserDefaults = .standard,
         nowProvider: @escaping () -> Date = Date.init,
         varianceProvider: @escaping () -> Double = { Double.random(in: 0.85...1.15) },
-        audioEnabled: Bool = true,
+        idleTimerControlEnabled: Bool = true,
         liveActivityEnabled: Bool = true,
         notificationsEnabled: Bool = true,
         scheduleTimersAutomatically: Bool = true
@@ -143,7 +148,7 @@ final class AutoWalkManager {
         self.defaults = defaults
         self.nowProvider = nowProvider
         self.varianceProvider = varianceProvider
-        self.audioEnabled = audioEnabled
+        self.idleTimerControlEnabled = idleTimerControlEnabled
         self.liveActivityEnabled = liveActivityEnabled
         self.notificationsEnabled = notificationsEnabled
         self.scheduleTimersAutomatically = scheduleTimersAutomatically
@@ -153,7 +158,7 @@ final class AutoWalkManager {
 
     #if DEBUG
         func configureForUITesting() {
-            audioEnabled = false
+            idleTimerControlEnabled = false
             liveActivityEnabled = false
             notificationsEnabled = false
             hasCheckedRestoration = true
@@ -230,7 +235,7 @@ final class AutoWalkManager {
         }
 
         if notificationsEnabled {
-            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+            requestNotificationPermissionIfNeeded()
         }
 
         let clampedMinutes = min(rawMinutes, StepInputValidator.maxWalkDurationMinutes)
@@ -281,15 +286,26 @@ final class AutoWalkManager {
         targetTotalSteps = 0
 
         Self.clearSavedCheckpoint(in: defaults)
-        if audioEnabled {
-            BackgroundAudioManager.shared.stop()
-        }
+        cancelScheduledCompletionNotification()
+        syncIdleTimer()
 
         if liveActivityEnabled {
             liveActivityController.end(finalSteps: finalDisplaySteps)
         }
 
         return savedSteps
+    }
+
+    /// Catches up any wall-clock elapsed time when returning to the foreground.
+    func handleSceneDidBecomeActive() {
+        if isRunning && !isPaused {
+            handleTick()
+        }
+        syncIdleTimer()
+    }
+
+    func refreshIdleTimer() {
+        syncIdleTimer()
     }
 
     func formattedTime(_ totalSeconds: TimeInterval) -> String {
@@ -403,17 +419,14 @@ final class AutoWalkManager {
             targetEndDate = nil
             lastBatchTime = nil
             lastLiveActivityUpdate = nil
-            if audioEnabled {
-                BackgroundAudioManager.shared.stop()
-            }
+            cancelScheduledCompletionNotification()
         } else {
             targetEndDate = now.addingTimeInterval(timeRemaining)
             lastBatchTime = now
             lastLiveActivityUpdate = now
-            if audioEnabled {
-                BackgroundAudioManager.shared.start()
-            }
+            scheduleCompletionNotification(in: timeRemaining, steps: targetTotalSteps, minutes: sessionMinutesLabel)
         }
+        syncIdleTimer()
 
         startLiveActivityIfEnabled(startPaused: startPaused)
         if scheduleTimersAutomatically {
@@ -428,9 +441,8 @@ final class AutoWalkManager {
         isPaused = true
         targetEndDate = nil
         lastBatchTime = nil
-        if audioEnabled {
-            BackgroundAudioManager.shared.stop()
-        }
+        cancelScheduledCompletionNotification()
+        syncIdleTimer()
         saveCheckpoint(isRunning: true)
 
         if updateActivity {
@@ -444,9 +456,8 @@ final class AutoWalkManager {
         targetEndDate = now.addingTimeInterval(timeRemaining)
         lastBatchTime = now
         lastLiveActivityUpdate = now
-        if audioEnabled {
-            BackgroundAudioManager.shared.start()
-        }
+        scheduleCompletionNotification(in: timeRemaining, steps: targetTotalSteps, minutes: sessionMinutesLabel)
+        syncIdleTimer()
         pushLiveActivityUpdate(
             timeText: formattedTime(timeRemaining),
             endDate: targetEndDate,
@@ -501,8 +512,49 @@ final class AutoWalkManager {
         defaults.set(stepsPerMinuteString, forKey: StorageKey.rateString)
     }
 
+    private func syncIdleTimer() {
+        guard idleTimerControlEnabled else { return }
+        let keepAwake = AppSettingsReader.load(from: defaults).keepScreenAwake
+        UIApplication.shared.isIdleTimerDisabled = isRunning && !isPaused && keepAwake
+    }
+
+    private func requestNotificationPermissionIfNeeded() {
+        Task { @MainActor in
+            let center = UNUserNotificationCenter.current()
+            let settings = await center.notificationSettings()
+            guard settings.authorizationStatus == .notDetermined else { return }
+            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+        }
+    }
+
+    private func scheduleCompletionNotification(in seconds: TimeInterval, steps: Int, minutes: String) {
+        guard notificationsEnabled, seconds.isFinite, seconds >= 1 else { return }
+        cancelScheduledCompletionNotification()
+        let lang = AppLanguage.current(from: defaults)
+        let content = UNMutableNotificationContent()
+        content.title = lang.str(.autoWalkCompleteTitle)
+        content.body = L10n.autoWalkCompleteBody(steps: steps, minutes: minutes, language: lang)
+        content.sound = UNNotificationSound.default
+
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+        let request = UNNotificationRequest(
+            identifier: Self.completionNotificationIdentifier,
+            content: content,
+            trigger: trigger
+        )
+        UNUserNotificationCenter.current().add(request)
+    }
+
+    private func cancelScheduledCompletionNotification() {
+        guard notificationsEnabled else { return }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(
+            withIdentifiers: [Self.completionNotificationIdentifier]
+        )
+    }
+
     private func triggerCompletionBanner(steps: Int, minutes: String) {
         guard notificationsEnabled else { return }
+        cancelScheduledCompletionNotification()
         let lang = AppLanguage.current(from: defaults)
         let content = UNMutableNotificationContent()
         content.title = lang.str(.autoWalkCompleteTitle)
